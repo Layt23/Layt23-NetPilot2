@@ -9,7 +9,7 @@ The ready-to-run portable package is published under **Releases** as `NetPilot-1
 ## What it does
 
 - Passively observes IPv4/IPv6 TCP and UDP traffic.
-- Shows per-process TCP/UDP activity (where Windows flow events provide attribution).
+- Groups observed traffic into local/remote TCP and UDP flows.
 - Highlights TCP SYNs without an observed SYN-ACK and UDP flows without observed inbound packets.
 - Exports a text diagnostic report.
 
