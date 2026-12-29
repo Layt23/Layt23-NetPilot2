@@ -6,7 +6,7 @@ internal static class SelectiveDnsRouting
 {
     private const string CleanupScript = @"
 $ErrorActionPreference = 'Stop'
-$comment = 'NetPilot-Selective-DoH-1.2.28'
+$comment = 'NetPilot-Selective-DoH-1.2.30'
 $stateDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'NetPilot'
 $stateFile = Join-Path $stateDir 'selective-doh-state.json'
 Import-Module DnsClient -ErrorAction Stop
