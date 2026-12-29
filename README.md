@@ -1,16 +1,16 @@
 # NetPilot
 
-NetPilot 1.2.12 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
+NetPilot 1.2.16 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
 
 ## AI services
 
-Dedicated, domain-scoped TCP/TLS and QUIC/HTTP3 rules are enabled for all three services in both profiles:
+Dedicated, domain-scoped TCP/TLS and QUIC/HTTP3 rules are enabled for all three services in both profiles. The rules apply system-wide; there is no process allowlist, so browser and desktop-app traffic can be handled:
 
-- **ChatGPT:** `chatgpt.com`, `openai.com`, `oaistatic.com`, `oaiusercontent.com`, `oaistatsig.com`.
-- **Claude:** `claude.ai`, `claude.com`, `anthropic.com`, `claudeusercontent.com`, `claudemcpcontent.com`.
+- **ChatGPT:** `chatgpt.com`, `openai.com`, `auth.openai.com`, `oaistatic.com`, `oaiusercontent.com`, `oaistatsig.com`, `ws.chatgpt.com`, `chat.openai.com`, `desktop.chat.openai.com`, `challenges.cloudflare.com`, `ct.sendgrid.net`, `intercom.io`, `intercomcdn.com`.
+- **Claude:** `claude.ai`, `claude.com`, `anthropic.com`, `api.anthropic.com`, `claudeusercontent.com`, `claudemcpcontent.com`.
 - **Gemini:** `gemini.google.com` and Gemini-specific Google API endpoints: `geminiweb-pa.clients6.google.com`, `geminiweb-pa.clients.google.com`, `generativelanguage.googleapis.com`, `cloudaicompanion.googleapis.com`, `alkalimakersuite-pa.clients6.google.com`, `alkalimakersuite-pa.clients.google.com`.
 
-AI service domains are excluded from generic TLS/QUIC chains to prevent overlapping strategies. The AI rules are always enabled when NetPilot runs; there is no VPN route detection or extra diagnostic workflow.
+AI service domains are excluded from generic TLS/QUIC chains to prevent overlapping strategies. The hostname cache option is omitted because these strategies inspect TLS ClientHello directly. The rules cover all processes system-wide.
 
 ## YouTube
 
