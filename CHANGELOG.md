@@ -38,3 +38,11 @@
 - Removed the local DNS-over-HTTPS proxy and all automatic DNS changes.
 - Added one-time startup recovery of DNS and Windows proxy settings left behind by earlier NetPilot versions.
 - Returned the application to the simple zapret2 engine and its existing profiles; no VPN, external proxy or forced DNS is required.
+
+
+# NetPilot 1.2.27
+
+- Added dedicated Discord TLS and QUIC/HTTP3 desynchronization rules for Discord service domains.
+- Removed catch-all HTTP, TLS and QUIC desynchronization chains so unrelated websites and game traffic are not modified by generic rules.
+- Kept the existing ChatGPT, Claude, Gemini and YouTube-specific strategies.
+- Documented that DNS, Windows routes and Discord voice UDP outside port 443 are not tunneled or changed.
