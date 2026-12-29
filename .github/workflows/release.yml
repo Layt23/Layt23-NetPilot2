@@ -1,0 +1,49 @@
+name: Build and publish NetPilot
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish self-contained app
+        shell: pwsh
+        run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+      - name: Download and verify official WinDivert
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip' -OutFile WinDivert.zip
+          $archiveHash = (Get-FileHash .\WinDivert.zip -Algorithm SHA256).Hash.ToLower()
+          if ($archiveHash -ne '63cb41763bb4b20f600b6de04e991a9c2be73279e317d4d82f237b150c5f3f15') { throw "Unexpected WinDivert archive hash: $archiveHash" }
+          Expand-Archive WinDivert.zip -DestinationPath .\windivert
+          $dll = Get-ChildItem .\windivert -Filter WinDivert.dll -Recurse | Where-Object { $_.FullName -match '[\\/]x64[\\/]' } | Select-Object -First 1
+          $sys = Get-ChildItem .\windivert -Filter WinDivert64.sys -Recurse | Select-Object -First 1
+          if (!$dll -or !$sys) { throw 'Official WinDivert x64 runtime files not found.' }
+          if ((Get-FileHash $dll.FullName -Algorithm SHA256).Hash.ToLower() -ne 'c1e060ee19444a259b2162f8af0f3fe8c4428a1c6f694dce20de194ac8d7d9a2') { throw 'WinDivert.dll hash mismatch.' }
+          if ((Get-FileHash $sys.FullName -Algorithm SHA256).Hash.ToLower() -ne '8da085332782708d8767bcace5327a6ec7283c17cfb85e40b03cd2323a90ddc2') { throw 'WinDivert64.sys hash mismatch.' }
+          Copy-Item $dll.FullName .\publish\WinDivert.dll
+          Copy-Item $sys.FullName .\publish\WinDivert64.sys
+          Invoke-WebRequest 'https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-Source.zip' -OutFile .\publish\WinDivert-2.2.2-Source.zip
+          if ((Get-FileHash .\publish\WinDivert-2.2.2-Source.zip -Algorithm SHA256).Hash.ToLower() -ne '8e904fbeef2a6180ffc533e9b636afd14282af7510e421a9cb381d978302acd9') { throw 'WinDivert source archive hash mismatch.' }
+          Copy-Item .\THIRD-PARTY-WINDIVERT.txt .\publish\
+          Copy-Item .\README-RELEASE.txt .\publish\README.txt
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.0.0-win-x64.zip -CompressionLevel Optimal
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: NetPilot 1.0.0
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: false
+          body_path: CHANGELOG.md
+          files: NetPilot-1.0.0-win-x64.zip
