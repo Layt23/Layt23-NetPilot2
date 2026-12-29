@@ -1,10 +1,10 @@
-NetPilot 1.2.13 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
+NetPilot 1.2.14 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
 3. Press “Включить обход”.
 
-Use “Полностью закрыть” to stop the NetPilot winws2 engine and its child processes, wait for the engine to exit, release its WinDivert handles, and then close the application. If the engine cannot be stopped, NetPilot stays open and reports the failure rather than pretending cleanup succeeded.
+Use “Полностью закрыть” to stop the NetPilot winws2 engine and its child processes, wait for the engine to exit, release its WinDivert handles, explicitly stop the WinDivert 2.2 driver service, verify that it is stopped, and then close the application. If Windows cannot unload the driver because another process still uses it, NetPilot stays open and reports the failure.
 
 The Windows WinDivert driver is released when the last handle is closed. NetPilot does not forcibly stop a WinDivert driver instance that may be shared by another application.
 
