@@ -79,8 +79,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.6
-          name: NetPilot 1.2.6
+          tag_name: v1.2.7
+          name: NetPilot 1.2.7
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md
