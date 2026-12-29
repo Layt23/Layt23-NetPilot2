@@ -1,4 +1,11 @@
-# NetPilot 1.2.0
+# NetPilot 1.2.1
+
+- Fixed winws2 profile parsing by removing shell-incompatible comment text from the argument file.
+- Corrected the QUIC profile boundary using the documented `--new` and `--name=web-quic` options.
+- Kept the TCP HTTP/TLS and UDP QUIC/HTTP3 process-scoped profiles.
+- Improved startup handling: NetPilot waits for winws2 initialization and reports an immediate engine exit instead of showing a false active state.
+
+## NetPilot 1.2.0
 
 - Added a separate UDP 443 profile for QUIC/HTTP3 Initial packets.
 - Uses zapret2's built-in `fake_default_quic` blob with a conservative two-repeat baseline.
