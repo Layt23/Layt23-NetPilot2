@@ -1,3 +1,8 @@
+# NetPilot 1.2.14
+
+- Fixed full shutdown so NetPilot stops the WinDivert 2.2 driver service after terminating winws2 and releasing its handles.
+- Added a bounded service-state check and a visible failure if Windows cannot unload the driver, for example because another process still uses it.
+
 # NetPilot 1.2.13
 
 - Added a “Полностью закрыть” button that stops the NetPilot winws2 engine and its child processes, verifies process exit, releases its WinDivert handles, and then closes the application.
