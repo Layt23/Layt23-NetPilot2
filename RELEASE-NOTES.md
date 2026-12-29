@@ -1,5 +1,4 @@
-# NetPilot 1.2.13
+# NetPilot 1.2.14
 
-- Added a “Полностью закрыть” button to stop the winws2 engine and its child processes, verify shutdown, release WinDivert handles, and close NetPilot.
-- NetPilot remains open if the engine cannot be stopped, so a failed shutdown is visible.
-- Avoided forcibly stopping a WinDivert driver that may be shared with another application.
+- Fixed “Полностью закрыть”: after stopping winws2, NetPilot explicitly requests stop of the WinDivert 2.2 kernel service and verifies that it reaches STOPPED.
+- If another process still has WinDivert open, NetPilot reports that the driver cannot yet be unloaded instead of silently claiming full cleanup.
