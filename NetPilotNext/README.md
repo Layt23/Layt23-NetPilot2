@@ -1,15 +1,19 @@
 # NetPilot Next
 
-Windows companion for the official Zapret Windows bundle and user-provided AmneziaWG configs.
+Windows companion for the official Zapret bundle and AmneziaWG.
 
 ## Features
-- Dark, compact control panel.
-- Downloads and validates the upstream Zapret bundle (winws2.exe).
-- Starts and stops CMD/BAT presets without opening a console window.
-- Automatic profile selection: tests up to eight discovered presets against HTTPS endpoints for ChatGPT, Telegram, X, Discord and Claude, then keeps the best-scoring profile.
-- Imports a user-provided AmneziaWG/WireGuard .conf, checks required sections and key fields, and backs up the previously imported config before replacement.
+- Dark control panel; hidden Zapret preset launch and HTTPS-based strategy scoring.
+- Downloads and validates the upstream Zapret bundle (`winws2.exe`).
+- Built-in awgconfig.com integration using its public `/api/warp` endpoint. Generates up to three Cloudflare WARP AmneziaWG profiles per request; supports AWG 2.0 and AWG 3.1 plus UDP port selection.
+- Installs a candidate as the `NetPilotWARP` Windows tunnel service, then checks the real AmneziaWG latest-handshake timestamp and Cloudflare's `warp=on` trace response. Keeps the first candidate that passes both checks.
+- Optional automatic health monitoring every 60 seconds. If the managed tunnel fails its handshake/egress test, the app requests fresh candidates and replaces the config; it applies a 10-minute retry cooldown and restores the previous config if all candidates fail.
+- Manual `.conf` import with validation and backup.
 
-## Important AmneziaWG limitation
-NetPilot does not provide VPN servers or generate credentials. A valid config from a VPN provider is required. Imported configs are saved in %LOCALAPPDATA%\\NetPilot\\amnezia-configs\\active.conf for importing into the official AmneziaWG client. The app cannot silently replace an active tunnel inside the third-party client or guarantee that a server works without a real tunnel handshake.
+## Requirements and safety
+- Windows x64 and the official AmneziaWG Windows client installed. Tunnel-service installation and management require Administrator privileges; the packaged EXE requests elevation.
+- A generated WARP profile is a Cloudflare WARP connection, not a private VPN server. awgconfig.com performs the WARP device registration and returns the configuration. Availability depends on Cloudflare, the generator API, UDP reachability, and the local network.
+- The generator's public API is called at `https://awgconfig.com/api/warp`. See [the generator source and API documentation](https://github.com/HereIamGosu/amnezia-config-gen). Its project is AGPL-3.0; NetPilot uses the documented HTTP API rather than copying its source.
+- Configs and backups are stored locally in `%LOCALAPPDATA%\\NetPilot\\amnezia-configs`. They contain private keys; do not share them. Each generated profile registers a new WARP device.
 
-Build: pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext NetPilotNext/app/netpilot.py
+Build: `pyinstaller --noconfirm --clean --onefile --windowed --uac-admin --name NetPilotNext NetPilotNext/app/netpilot.py`
