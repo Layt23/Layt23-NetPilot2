@@ -25,3 +25,8 @@
 - Added explicit DNS mismatch reporting without treating differing answers alone as proof of DNS spoofing.
 - Fixed TCP diagnostics to use a fresh socket for each resolved IP and report the failing address and socket error.
 - Added clearer guidance when the Windows DNS cache is empty or independent DoH checks are unavailable.
+
+# NetPilot 1.2.20
+
+- Removed automatic DNS monitoring, manual site checks, and the diagnostics log.
+- Expanded ChatGPT host coverage for WebSocket, authentication, CDN, WorkOS, uploads and supporting services.
