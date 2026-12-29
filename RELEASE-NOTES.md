@@ -1,7 +1,8 @@
-# NetPilot 1.2.15
+# NetPilot 1.2.16
 
-- Added “ЭКСТРЕННО выгрузить WinDivert” for system-wide emergency cleanup.
-- Finds the real WinDivert driver service from the registered WinDivert64.sys path (the common service name is WinDivert), instead of relying on the incorrect WinDivert2.2 guess.
-- Stops all detected WinDivert driver services and verifies that Windows reports them as STOPPED.
-- Terminates all winws.exe and winws2.exe instances before requesting driver unload.
-- If another application still holds a WinDivert handle, Windows may refuse to unload the kernel driver; NetPilot reports that instead of claiming success.
+- Removed process allowlisting from both profiles. Matching DPI rules now apply system-wide, including browsers and desktop applications.
+- Expanded ChatGPT coverage with authentication, WebSocket, Cloudflare challenge, and supporting service domains from OpenAI's current network guidance.
+- Added the Anthropic API hostname to the Claude TLS/QUIC rules.
+- Removed the hostname cache option; the selected strategies inspect TLS ClientHello directly.
+- Preserved both Googlevideo modes: Window Size and Light TLS.
+- Updated profile validation to reject process filters and verify the expanded AI domain list.
