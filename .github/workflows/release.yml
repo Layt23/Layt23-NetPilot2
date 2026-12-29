@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-20
+  group: netpilot-release-1-2-26
   cancel-in-progress: true
 jobs:
   release:
@@ -55,6 +55,9 @@ jobs:
             $profileText = $profileArgs -join ' '
             foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--name=ai-services-tls','--name=ai-services-quic','chatgpt.com','auth.openai.com','openai.com','ws.chatgpt.com','api.openai.com','cdn.openaimerge.com','cdn.platform.openai.com','cdn.workos.com','files.oaiusercontent.com','challenges.cloudflare.com','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','repeats=6','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
               if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
+            }
+            foreach ($discordDomain in @('discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com')) {
+              if ($profileText -notmatch ('--hostlist-exclude-domains=[^' + "`r`n" + ']*' + [regex]::Escape($discordDomain))) { throw "$($profile.Mode): Discord must be excluded from generic TLS/QUIC rules: $discordDomain" }
             }
             foreach ($required in $profile.MustContain) { if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" } }
             foreach ($forbidden in $profile.MustNotContain) { if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): forbidden $forbidden" } }
