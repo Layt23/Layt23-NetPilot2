@@ -34,3 +34,18 @@ NetPilot is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account
 The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). WinDivert components are distributed by the upstream project under their own license. See upstream LICENSE and release notes in the bundled engine directory.
 
 
+
+
+## AI-only split routing via Cloudflare WARP
+
+NetPilot can route only ChatGPT and Claude domains through the Cloudflare WARP desktop client's local SOCKS5 proxy. All other domains are returned as `DIRECT` by a Windows PAC file.
+
+1. In Cloudflare WARP, open **Preferences → Advanced → Configure Proxy**.
+2. Enable the local proxy, select **SOCKS5**, and set port **40000** (or enter the same port in NetPilot).
+3. Select **WARP via Local Proxy** in the WARP connection modes and connect WARP.
+4. In NetPilot, click **Маршрутизация GPT + Claude**. NetPilot checks the SOCKS5 handshake and a TCP connection to `chatgpt.com:443` before applying the PAC setting.
+5. Click **Отключить AI-маршрут** or close NetPilot to restore the previous Windows proxy settings.
+
+The PAC routes ChatGPT/OpenAI and Claude/Anthropic domains, including their authentication, static-content and user-content subdomains, through the local SOCKS5 proxy. Everything else bypasses it. If the local proxy stops responding, the AI domains do not silently fall back to a direct connection.
+
+This requires the Cloudflare WARP desktop client and its local proxy feature. It is not a standalone VPN implementation. Consumer WARP does not provide an arbitrary country exit and cannot bypass a service's country/account eligibility restrictions.
