@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release
+  group: netpilot-release-1-2-12
   cancel-in-progress: true
 jobs:
   release:
