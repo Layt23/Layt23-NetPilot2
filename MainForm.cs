@@ -13,7 +13,7 @@ internal sealed class MainForm : Form
     private readonly AiSplitRouting aiSplitRouting = new();
     private readonly NumericUpDown warpProxyPort = new() { Minimum = 1, Maximum = 65535, Value = 40000, Width = 82 };
     private readonly Button enableAiRoute = new() { Text = "Маршрутизация GPT + Claude", AutoSize = true };
-    private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true };
+    private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true, Enabled = false };
     internal MainForm()
     {
         Text = "NetPilot 1.2.21 — ChatGPT + Claude + Gemini";
@@ -48,6 +48,51 @@ internal sealed class MainForm : Form
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
     }
+    private async Task EnableAiRouteAsync()
+    {
+        enableAiRoute.Enabled = false;
+        try
+        {
+            await aiSplitRouting.EnableAsync((int)warpProxyPort.Value);
+            status.Text = "AI-маршрут активен";
+            disableAiRoute.Enabled = true;
+            Append($"AI Split Routing включён: ChatGPT и Claude через SOCKS5 127.0.0.1:{(int)warpProxyPort.Value}; остальные домены — напрямую.");
+            Append("Проверка SOCKS5 и соединения chatgpt.com:443 пройдена. Откройте сайты заново.");
+        }
+        catch (Exception ex)
+        {
+            status.Text = "AI-маршрут не включён";
+            Append("Не удалось включить AI Split Routing: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
+            disableAiRoute.Enabled = aiSplitRouting.IsActive;
+        }
+    }
+
+    private void DisableAiRoute(bool silent = false)
+    {
+        try
+        {
+            aiSplitRouting.Disable();
+            status.Text = "AI-маршрут отключён";
+            Append("Системные настройки прокси восстановлены. AI Split Routing выключен.");
+        }
+        catch (Exception ex)
+        {
+            Append("Не удалось восстановить настройки прокси: " + ex.Message);
+            if (!silent)
+                MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
+            disableAiRoute.Enabled = aiSplitRouting.IsActive;
+        }
+    }
+
     private async Task StartEngineAsync()
     {
         if (engine is { HasExited: false }) return;
