@@ -27,3 +27,10 @@ AI-only split routing:
 - In NetPilot, select "Маршрутизация GPT + Claude". Only OpenAI/ChatGPT and Claude/Anthropic domains use the local proxy; all other domains go DIRECT.
 - NetPilot checks the SOCKS5 handshake and ChatGPT TCP/443 before applying the PAC file, and restores previous Windows proxy settings when disabled or closed.
 - This is not a standalone VPN and does not change consumer WARP's exit country.
+
+
+DNS + UDP/QUIC:
+- Starting the bypass enables system DoH using Cloudflare and Google, with no plaintext UDP fallback.
+- Original DNS server settings are backed up and restored when the engine stops or exits.
+- Both profiles apply QUIC/HTTP3 UDP 443 rules to AI services and general web traffic.
+- If DoH cannot be configured or verified, NetPilot rolls back DNS changes and does not start winws2.

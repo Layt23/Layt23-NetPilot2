@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.20 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
+NetPilot 1.2.24 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
 
 ## AI services
 
@@ -49,3 +49,12 @@ NetPilot can route only ChatGPT and Claude domains through the Cloudflare WARP d
 The PAC routes ChatGPT/OpenAI and Claude/Anthropic domains, including their authentication, static-content and user-content subdomains, through the local SOCKS5 proxy. Everything else bypasses it. If the local proxy stops responding, the AI domains do not silently fall back to a direct connection.
 
 This requires the Cloudflare WARP desktop client and its local proxy feature. It is not a standalone VPN implementation. Consumer WARP does not provide an arbitrary country exit and cannot bypass a service's country/account eligibility restrictions.
+
+
+## DNS-over-HTTPS and UDP/QUIC bypass
+
+When the main bypass button is pressed, NetPilot saves DNS server settings for active physical network adapters and switches them to encrypted DNS-over-HTTPS (DoH). Cloudflare and Google resolvers are configured with automatic DoH upgrade and no plaintext UDP fallback. Original DNS servers are restored when the engine is stopped, the application closes, or the engine exits unexpectedly. A backup is kept under %LOCALAPPDATA%\\NetPilot\\dns-backup.json for recovery if Windows refuses restoration.
+
+Both profiles include system-wide outbound UDP/443 capture and dedicated QUIC/HTTP/3 desynchronization for ChatGPT/OpenAI, Claude/Anthropic, Gemini and generic web traffic. Generic TLS and QUIC rules apply to other hostnames as well; no Russia-only domain list is required for those rules. DNS-over-HTTPS protects DNS resolution separately from UDP/443 QUIC handling.
+
+DoH requires a Windows version with the built-in DnsClient DoH cmdlets (Windows 11 and supported Windows 10 builds) and working access to at least one configured resolver. If neither Cloudflare nor Google DoH is reachable, NetPilot rolls back the DNS change and does not start the bypass engine.

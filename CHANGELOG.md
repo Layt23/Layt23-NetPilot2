@@ -1,3 +1,10 @@
+# NetPilot 1.2.24
+
+- Added automatic DNS-over-HTTPS configuration with Cloudflare and Google.
+- Added DNS settings backup and restoration when stopping the bypass.
+- Added DNS preflight and rollback on failure.
+- Documented general UDP/443 QUIC handling for web traffic.
+
 # NetPilot 1.2.15
 
 - Added an explicit emergency WinDivert unload action.

@@ -11,12 +11,13 @@ internal sealed class MainForm : Form
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
     private readonly AiSplitRouting aiSplitRouting = new();
+    private readonly DnsOverHttps dnsBypass = new();
     private readonly NumericUpDown warpProxyPort = new() { Minimum = 1, Maximum = 65535, Value = 40000, Width = 82 };
     private readonly Button enableAiRoute = new() { Text = "Маршрутизация GPT + Claude", AutoSize = true };
     private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true, Enabled = false };
     internal MainForm()
     {
-        Text = "NetPilot 1.2.21 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.24 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -47,6 +48,8 @@ internal sealed class MainForm : Form
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
+        Append("DNS-защита: при включении обхода Windows переводит DNS на DoH Cloudflare + Google без отката на открытый UDP/53; исходные DNS серверы сохраняются и восстанавливаются при остановке.");
+        Append("UDP/443 (QUIC/HTTP3) обрабатывается отдельными правилами для AI-доменов и остальных сайтов. Общие TCP/TLS и QUIC правила охватывают домены без ручного списка блокировок.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
     }
     private async Task EnableAiRouteAsync()
@@ -117,10 +120,13 @@ internal sealed class MainForm : Form
             }
         }
         catch (Exception ex) { MessageBox.Show(this, "Не удалось прочитать профиль: " + ex.Message, "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+        try { dnsBypass.Enable(Append); }
+        catch (Exception ex) { status.Text = "DNS-обход не включён"; Append("Не удалось включить защищённый DNS: " + ex.Message); MessageBox.Show(this, ex.Message, "DNS-over-HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
-        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; })); } catch { } };
+        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; try { dnsBypass.Disable(Append); } catch (Exception ex) { Append("Не удалось автоматически восстановить DNS: " + ex.Message); } })); } catch { } };
         try
         {
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
@@ -139,7 +145,9 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            engine?.Dispose(); engine = null; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Ошибка запуска";
+            engine?.Dispose(); engine = null;
+            try { dnsBypass.Disable(Append); } catch (Exception dnsEx) { Append("Не удалось восстановить DNS после ошибки запуска: " + dnsEx.Message); }
+            start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Ошибка запуска";
             MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -175,6 +183,7 @@ internal sealed class MainForm : Form
                 return false;
             }
             Append("Служба WinDivert остановлена (или уже не была загружена).");
+            dnsBypass.Disable(Append);
             return true;
         }
         catch (Exception ex)
