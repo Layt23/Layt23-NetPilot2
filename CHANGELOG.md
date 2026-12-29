@@ -1,3 +1,14 @@
+# NetPilot 1.2.7
+
+- Added an in-app CDN DNS diagnostic for YouTube video hostnames.
+- Compares the Windows system resolver with Google Public DNS-over-HTTPS and Cloudflare DNS-over-HTTPS.
+- Reports DNS outcomes such as successful A records, NXDOMAIN, SERVFAIL, HTTP errors and timeouts.
+- The diagnostic accepts an exact CDN hostname copied from a browser error, or checks googlevideo.com when the field is empty.
+- DNS checks are read-only: they do not change Windows DNS settings, routes, proxy settings or game traffic.
+- Disabled profile switching while the DPI engine is running so the selected profile cannot be confused with the active one.
+
+Important: NXDOMAIN for a particular CDN hostname means the queried DNS resolver says that exact name does not exist. NetPilot does not invent or pin CDN IP addresses; the diagnostic helps distinguish an invalid/stale hostname from a local resolver or DNS transport problem.
+
 # NetPilot 1.2.6
 
 - Added a GUI selector for two Googlevideo strategies: existing Window Size (`wssize_fixer`) and a lighter TLS-only mode.
