@@ -1,42 +1,37 @@
 # NetPilot
 
-NetPilot 1.2.7 adds read-only YouTube CDN DNS diagnostics alongside the two selectable Googlevideo modes.
+NetPilot 1.2.8 adds dedicated domain-scoped TCP/TLS and QUIC desynchronization profiles for ChatGPT/OpenAI, including `ws.chatgpt.com` WebSocket handshakes over TCP 443. Existing YouTube Googlevideo modes are retained.
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 
-## DNS diagnostics (1.2.7)
+## ChatGPT / OpenAI profile (1.2.8)
 
-- Use **Проверить DNS CDN** to compare Windows system DNS with Google Public DNS-over-HTTPS and Cloudflare DNS-over-HTTPS.
-- Paste the exact `*.googlevideo.com` hostname from a browser `ERR_NAME_NOT_RESOLVED` error. Leave the field empty to test `googlevideo.com` itself.
-- Results distinguish successful A records, NXDOMAIN, SERVFAIL, HTTP errors and timeouts.
-- The check is read-only. It does not change Windows DNS, routes, proxy settings, hosts file or game traffic. It cannot repair an NXDOMAIN hostname; YouTube must issue a valid CDN hostname.
+- Dedicated TLS rules match `chatgpt.com`, `openai.com`, `oaistatic.com`, `oaiusercontent.com` and `oaistatsig.com`.
+- Dedicated QUIC rules cover the same domains when Edge or another browser negotiates HTTP/3.
+- OpenAI TLS and QUIC traffic is excluded from the generic TLS/QUIC profiles to prevent overlapping desynchronization chains.
+- The TLS profile uses upstream `fake_default_tls` with four repeats followed by `multidisorder`; the QUIC profile uses upstream `fake_default_quic` with four repeats.
+- The official ChatGPT WebSocket destination `wss://ws.chatgpt.com` is covered by the `chatgpt.com` domain rule over TCP 443.
+- These rules apply only to browser processes in the existing allowlist. Game processes remain excluded.
 
-## Profiles (1.2.6)
+This is a targeted DPI strategy, not a guarantee for every ISP or VPN route. The PowerShell test returning HTTP 200 confirms that the base HTTPS route to `chatgpt.com` works, but it does not prove that Edge's WebSocket, static assets or API requests are all reachable. NetPilot cannot remove geo/IP/account restrictions.
 
-- **Window Size (default):** uses the dedicated `googlevideo.com` `wssize_fixer` + `multidisorder` strategy and captures empty TCP ACKs. This is the current mode that improved playback, but may add system-wide capture overhead on TCP 80/443.
-- **Light TLS:** uses the dedicated Googlevideo TLS `multidisorder` strategy without `wssize_fixer` and without empty TCP ACK capture. It may reduce overhead, but can be less effective on networks that require receive-window correction.
-- Select the mode before starting. Both modes retain the process allowlist and QUIC handling.
+## YouTube profiles
 
-## Profile details (Window Size mode)
+- **Window Size (default):** uses the dedicated `googlevideo.com` `wssize_fixer` + `multidisorder` strategy and captures empty TCP ACKs. This mode improved playback in the user's test, but may add system-wide capture overhead on TCP 80/443.
+- **Light TLS:** uses the dedicated Googlevideo TLS `multidisorder` strategy without `wssize_fixer` and without empty TCP ACK capture.
+- The general TLS and QUIC profiles exclude `googlevideo.com`; the dedicated YouTube strategy is not changed in 1.2.8.
+
+## General profile details
 
 - HTTP over TCP/80: upstream `fake_default_http` + `multisplit`.
-- YouTube video CDN over TCP/443: a dedicated `googlevideo.com` profile using upstream `wssize_fixer` and `multidisorder`. The general TLS profile explicitly excludes `googlevideo.com` to avoid applying two strategies to the same connection.
-- General TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`, excluding the YouTube video CDN.
-- QUIC over UDP/443: upstream `fake_default_quic` with two repeats.
+- General TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`, excluding Googlevideo and OpenAI domains.
+- General QUIC over UDP/443: upstream `fake_default_quic` with two repeats, excluding OpenAI domains.
 - Process filtering is limited to browsers, Discord and Telegram. Game clients are not in the application allowlist.
-- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443. `--wf-tcp-empty` is enabled because `wssize_fixer` must observe the full TCP flow to restore the receive window after the initial desynchronization phase.
+- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443. The default Window Size mode enables `--wf-tcp-empty` for `wssize_fixer`.
 
 ## Performance and compatibility notes
 
-The full-flow empty-ACK capture can increase CPU usage, potentially substantially on Windows. The process allowlist prevents game processes from being desynchronized, but matching TCP packets are still captured by WinDivert before the application filter is applied. This profile is intentionally limited to browser/Discord/Telegram flows at the engine level, but capture overhead is system-wide on TCP 80/443. If CPU load becomes excessive, stop NetPilot and use a build without the Googlevideo Window Size strategy.
-
-The YouTube strategy is based on the documented zapret2 `wssize_fixer` mechanism. It is not a guaranteed fix for every ISP; provider-specific DPI behavior still requires live testing.
-
-## Important limitations
-
-- These are baseline strategies, not ISP-specific auto-detection.
-- Some services may use QUIC on non-standard ports or other UDP protocols; those are not covered.
-- NetPilot is not a VPN and cannot remove geo/IP/account restrictions.
+The full-flow empty-ACK capture can increase CPU usage. The process allowlist prevents game processes from being desynchronized, but matching packets are still captured by WinDivert before the application filter is applied. Stop NetPilot if CPU usage becomes excessive; the Light TLS mode avoids empty TCP ACK capture.
 
 ## Upstream
 
