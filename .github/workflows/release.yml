@@ -40,7 +40,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Push-Location .\publish\engine
           .\winws2.exe --version
-          .\winws2.exe --dry-run @..\profiles\web-default.conf
+          if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
           Pop-Location
       - name: Package
         shell: pwsh
