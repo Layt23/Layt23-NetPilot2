@@ -12,7 +12,7 @@ internal sealed class MainForm : Form
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.16 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.17 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
