@@ -78,8 +78,7 @@ internal sealed class NetworkDiagnostics : IDisposable
             if (firstScan)
             {
                 firstScan = false;
-                foreach (string cachedHost in hosts) seen.Add(cachedHost);
-                Write($"[МОНИТОРИНГ] DNS-кэш прочитан: {hosts.Length} старых записей учтены. Дальше проверяются новые домены, появляющиеся при открытии сайтов.");
+                Write($"[МОНИТОРИНГ] DNS-кэш прочитан: {hosts.Length} доменов. Проверяю текущие записи, затем — новые домены, появляющиеся при открытии сайтов.");
             }
 
             foreach (string host in hosts)
