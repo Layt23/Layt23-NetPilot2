@@ -1,10 +1,10 @@
 # NetPilot
 
-NetPilot 1.2.9 adds a read-only ChatGPT route diagnostic that respects the Windows hosts file and normal routing, and shows whether traffic actually uses the VPNUS WireGuard adapter. Existing ChatGPT/OpenAI DPI profiles and YouTube Googlevideo modes are retained.
+NetPilot 1.2.10 detects when ChatGPT traffic is routed through the active VPNUS WireGuard adapter and automatically disables only the dedicated OpenAI desynchronization sections for that launch. It retains a read-only route diagnostic and preserves all YouTube Googlevideo modes.
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 
-## ChatGPT / OpenAI profile (unchanged in 1.2.9)
+## ChatGPT / OpenAI profile
 
 - Dedicated TLS rules match `chatgpt.com`, `openai.com`, `oaistatic.com`, `oaiusercontent.com` and `oaistatsig.com`.
 - Dedicated QUIC rules cover the same domains when Edge or another browser negotiates HTTP/3.
@@ -13,7 +13,7 @@ NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI e
 - The official ChatGPT WebSocket destination `wss://ws.chatgpt.com` is covered by the `chatgpt.com` domain rule over TCP 443.
 - These rules apply only to browser processes in the existing allowlist. Game processes remain excluded.
 
-This is a targeted DPI strategy, not a guarantee for every ISP or VPN route. The built-in **Проверить ChatGPT + VPN** diagnostic uses the Windows system resolver (including the hosts file), makes a normal HTTPS GET without forcing Cloudflare IPs, and reports the source IP and network adapter selected for TCP/443. It is read-only and does not change VPN, DNS, hosts, routes, proxy settings or DPI profiles. A successful root-page response does not prove that Edge's WebSocket, static assets or API requests are all reachable. NetPilot cannot remove geo/IP/account restrictions.
+When NetPilot starts, it checks the actual Windows route to the system-resolved `chatgpt.com` address. If that route uses the active `VPNUS` WireGuard adapter, the dedicated OpenAI TCP/TLS and QUIC desynchronization sections are omitted for that run; Googlevideo and the remaining rules are left intact. If VPNUS is not the selected route or detection fails, the OpenAI DPI sections remain enabled. The built-in **Проверить ChatGPT + VPN** button uses the Windows system resolver (including hosts), reports the source IP and selected adapter, and makes a normal HTTPS GET without forcing Cloudflare IPs. These checks do not change VPN, DNS, hosts, routes or proxy settings. NetPilot cannot remove geo/IP/account restrictions.
 
 ## YouTube profiles
 

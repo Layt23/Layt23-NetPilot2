@@ -20,7 +20,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.8 — ChatGPT + YouTube";
+        Text = "NetPilot 1.2.10 — ChatGPT + YouTube";
         Width = 1020; Height = 700; MinimumSize = new Size(780, 500);
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };

@@ -1,6 +1,8 @@
-# NetPilot 1.2.9
+# NetPilot 1.2.10
 
-- Added a read-only ChatGPT route diagnostic using the Windows system resolver and hosts file.
-- Shows the selected local source IP and network adapter for TCP/443, including VPNUS WireGuard status.
-- Checks chatgpt.com with a normal HTTPS GET; does not force Cloudflare IPs or alter VPN, DNS, hosts, routes, proxy settings or DPI rules.
-- Preserved the existing ChatGPT/OpenAI and Googlevideo DPI profiles without changes.
+- Added route-aware ChatGPT handling: when Windows routes chatgpt.com through the active VPNUS WireGuard adapter, the app skips only the dedicated OpenAI TCP/TLS and QUIC desynchronization sections for that launch.
+- If VPNUS is not the selected route or route detection fails, the existing OpenAI DPI rules stay enabled.
+- Preserved Googlevideo Window Size and Light TLS strategies and all other DPI rules.
+- Retained the read-only ChatGPT route diagnostic from 1.2.9.
+
+No VPN, DNS, hosts, route or proxy settings are changed.
