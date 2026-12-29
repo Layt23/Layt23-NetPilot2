@@ -76,7 +76,7 @@ internal sealed class MainForm : Form
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
-        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; })); } catch { } };
+        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; try { foreach (string dnsMessage in SelectiveDnsRouting.Disable()) Append(dnsMessage); } catch (Exception dnsEx) { Append("Не удалось восстановить DNS после завершения движка: " + dnsEx.Message); } })); } catch { } };
         try
         {
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
