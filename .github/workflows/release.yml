@@ -73,7 +73,7 @@ jobs:
           foreach ($profile in $profiles) {
             $profileArgs = @(Get-Content $profile.Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
             $profileText = $profileArgs -join ' '
-            foreach ($required in @('--wf-tcp-out=443','--wf-tcp-in=443','--wf-udp-out=443','--filter-tcp=443','--filter-udp=443','--name=ai-services-tls','--name=discord-services-tls','--name=ai-services-quic','--name=discord-services-quic','chatgpt.com','auth.openai.com','api.openai.com','ws.chatgpt.com','cdn.openaimerge.com','files.oaiusercontent.com','challenges.cloudflare.com','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com','repeats=6','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
+            foreach ($required in @('--wf-tcp-out=443','--wf-tcp-in=443','--wf-udp-out=443','--filter-tcp=443','--filter-udp=443','--name=ai-services-tls','--name=discord-services-tls','--name=ai-services-quic','--name=discord-services-quic','chatgpt.com','auth.openai.com','api.openai.com','ws.chatgpt.com','cdn.openaimerge.com','files.oaiusercontent.com','challenges.cloudflare.com','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com','telegram.org','telegram.me','t.me','telegra.ph','web.telegram.org','api.telegram.org','core.telegram.org','telegram-cdn.org','tcdn.me','x.com','twitter.com','t.co','twimg.com','video.twimg.com','abs.twimg.com','pbs.twimg.com','api.twitter.com','upload.twitter.com','repeats=6','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
               if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
             }
             foreach ($forbidden in @('--filter-tcp=80','--filter-l7=http','--name=web-tls','--name=web-quic','--hostlist-exclude-domains=')) {
@@ -86,7 +86,7 @@ jobs:
             if ($profileText -notmatch "fake_default_tls = tls_mod\(fake_default_tls,'rnd,rndsni'\)") { throw "$($profile.Mode): randomized TLS fake initialization is missing" }
             if (($profileArgs | Where-Object { $_ -eq '--out-range=-d10' }).Count -lt 4) { throw "$($profile.Mode): expected bounded first-packet strategies for AI and Discord" }
             if ($profileText -match '--filter-applist|--applist=|--ipcache-hostname') { throw 'Profiles must not use process filtering or hostname cache' }
-            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected five domain-scoped protocol sections" }
+            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected domain-scoped protocol sections" }
             & .\winws2.exe --dry-run @profileArgs
             if ($LASTEXITCODE -ne 0) { throw "$($profile.Mode): winws2 direct-argument dry-run failed" }
           }
@@ -96,7 +96,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.30-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.29-win-x64.zip))
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.30-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','NetPilotNext.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
@@ -111,4 +111,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.29-win-x64.zip
+          files: NetPilot-1.2.30-win-x64.zip
