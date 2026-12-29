@@ -1,3 +1,11 @@
+# NetPilot 1.2.12
+
+- Added dedicated TLS/TCP and QUIC/HTTP3 desynchronization rules for Claude and Gemini alongside the existing ChatGPT rules.
+- Added Claude service/CDN domains and Gemini web/API endpoints to the dedicated AI-service rules.
+- Excluded all three AI-service domain groups from generic TLS/QUIC rules to prevent overlapping strategies.
+- Removed VPN route detection and the unused DNS/ChatGPT diagnostic controls; AI-service rules are now enabled directly when the selected profile starts.
+- Simplified the application interface while preserving both Googlevideo modes.
+
 # NetPilot 1.2.11
 
 - Completed the VPNUS-aware ChatGPT integration with an in-app route diagnostic and startup-time route detection.
