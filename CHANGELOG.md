@@ -1,3 +1,10 @@
+# NetPilot 1.2.8
+
+- Added dedicated domain-scoped TCP/TLS desynchronization for ChatGPT/OpenAI domains, including `ws.chatgpt.com` WebSocket connections over TCP 443.
+- Added a separate QUIC/HTTP3 strategy for the same OpenAI domain set.
+- Excluded OpenAI domains from the generic TLS and QUIC chains so only the dedicated rules process those connections.
+- Kept the existing Googlevideo Window Size and Light TLS strategies unchanged.
+
 # NetPilot 1.2.7
 
 - Added an in-app CDN DNS diagnostic for YouTube video hostnames.
