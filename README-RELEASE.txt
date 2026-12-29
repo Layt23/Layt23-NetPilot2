@@ -1,27 +1,19 @@
-NetPilot 1.2.11 — DPI bypass launcher for Windows x64
+NetPilot 1.2.12 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
 3. Press “Включить обход”.
 
-This release automatically detects when chatgpt.com uses the active VPNUS WireGuard route and skips only the dedicated OpenAI DPI rules for that launch. Other DPI rules and both YouTube modes remain active.
+The selected profile applies dedicated TCP/TLS and QUIC/HTTP3 rules to ChatGPT, Claude and Gemini. AI domains are excluded from generic TLS/QUIC rules to avoid overlapping strategies.
 
-It also includes a read-only ChatGPT route check:
-- Uses the Windows system resolver (including hosts) and normal routing.
-- Shows the selected source IP and adapter for TCP/443, including VPNUS.
-- Performs a regular HTTPS GET without forcing Cloudflare IPs or changing VPN/network settings.
+The two YouTube modes remain available:
+- Window Size (default)
+- Light TLS
 
-The existing dedicated ChatGPT/OpenAI rules remain unchanged:
-- TLS/TCP 443: chatgpt.com, openai.com, oaistatic.com, oaiusercontent.com and oaistatsig.com, including ws.chatgpt.com WebSocket handshakes.
-- QUIC/UDP 443: a separate strategy for the same OpenAI domain set.
-- OpenAI domains are excluded from generic TLS/QUIC rules to prevent overlapping strategies.
+The application interface has been simplified: the unused DNS and VPN diagnostic controls and automatic VPN-route detection have been removed. The AI-service rules are enabled directly when the selected profile starts.
 
-The existing YouTube Googlevideo Window Size and Light TLS modes are unchanged in this release.
+Only Chrome, Edge, Firefox, Brave, Opera, Opera GX, Vivaldi, Discord and Telegram are included in the application allowlist. Game clients are excluded.
 
-Only the listed browser, Discord and Telegram process names are included in the desynchronization profiles. Game clients are excluded from that allowlist. WinDivert still captures selected ports at the kernel boundary before process filtering.
-
-The package includes the upstream zapret2 v1.0.9 winws2 engine, Lua strategy libraries and required Windows runtime files.
-
-This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions. The targeted strategy is not guaranteed to work on every ISP or VPN route.
+This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions. Results depend on the ISP, VPN route and filtering method.
 
 System: Windows 10/11 x64. Windows ARM64 is not supported.
