@@ -12,7 +12,7 @@ internal sealed class MainForm : Form
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.28 — ChatGPT + Claude + Gemini + Discord";
+        Text = "NetPilot 1.2.30 — ChatGPT + Telegram + X + Discord";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -29,13 +29,13 @@ internal sealed class MainForm : Form
         FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
         Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
-        Append("ChatGPT, Claude, Gemini и Discord обрабатываются отдельными правилами TLS и QUIC.");
+        Append("ChatGPT, Claude, Gemini, Discord, Telegram и X обрабатываются отдельными правилами TLS и QUIC.");
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
         Append("Для Discord добавлены отдельные правила TLS и QUIC по доменам Discord.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
-        Append("DPI-обработка ограничена доменами ChatGPT, Claude, Gemini, Discord и googlevideo.com; общие правила для всех сайтов отключены.");
+        Append("DPI-обработка ограничена доменами ChatGPT, Claude, Gemini, Discord, Telegram, X и googlevideo.com; общие правила для всех сайтов отключены.");
         Append("Остальной трафик, включая игровые серверы на других доменах и портах, не перенаправляется и не подвергается десинхронизации.");
-        Append("DNS для доменов ChatGPT, Claude, Gemini и Discord направляется через выборочный NRPT + DoH Cloudflare/Google; DNS остальных доменов и сетевые маршруты не меняются.");
+        Append("DNS для доменов ChatGPT, Claude, Gemini, Discord, Telegram и X направляется через выборочный NRPT + DoH Cloudflare/Google; DNS остальных доменов и сетевые маршруты не меняются.");
         Append("Голосовой UDP Discord на портах вне 443 не туннелируется и этим профилем не обходится.");
         foreach (string recoveryMessage in LegacyNetworkRecovery.Restore()) Append(recoveryMessage);
         foreach (string dnsMessage in SelectiveDnsRouting.Recover()) Append(dnsMessage);
@@ -93,7 +93,7 @@ internal sealed class MainForm : Form
             }
             status.Text = "Обход активен";
             Append($"Запущен профиль: {(profile.SelectedIndex == 1 ? "облегчённый TLS" : "Window Size")}.");
-            Append("Активны системные правила ChatGPT, Claude, Gemini и Googlevideo. Перезапустите браузер/приложение, если оно было открыто до запуска обхода.");
+            Append("Активны системные правила ChatGPT, Claude, Gemini, Discord, Telegram, X и Googlevideo. Перезапустите браузер/приложение, если оно было открыто до запуска обхода.");
         }
         catch (Exception ex)
         {
