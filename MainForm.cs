@@ -17,7 +17,7 @@ internal sealed class MainForm : Form
     private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true, Enabled = false };
     internal MainForm()
     {
-        Text = "NetPilot 1.2.24 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.25 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -48,7 +48,7 @@ internal sealed class MainForm : Form
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
-        Append("DNS-защита: при включении обхода Windows переводит DNS на DoH Cloudflare + Google без отката на открытый UDP/53; исходные DNS серверы сохраняются и восстанавливаются при остановке.");
+        Append("DNS-защита: локальный dnsproxy отправляет запросы через Cloudflare и Google DoH; системные DNS-серверы переключаются только после проверки IPv4/IPv6 loopback и восстанавливаются при остановке.");
         Append("UDP/443 (QUIC/HTTP3) обрабатывается отдельными правилами для AI-доменов и остальных сайтов. Общие TCP/TLS и QUIC правила охватывают домены без ручного списка блокировок.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
     }

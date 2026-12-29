@@ -1,9 +1,9 @@
-# NetPilot 1.2.24
+# NetPilot 1.2.25
 
-- Added system DNS-over-HTTPS activation to the main bypass button, using Cloudflare and Google resolvers with plaintext UDP fallback disabled.
-- Added backup and restoration of DNS server addresses for active physical adapters on normal stop, app close, and unexpected engine exit.
-- Added a preflight DNS resolution check; if DoH cannot be configured or verified, DNS changes are rolled back and winws2 is not started.
-- Retained and documented system-wide UDP/443 QUIC/HTTP/3 desynchronization for AI services and general web domains in both profiles.
-- Existing YouTube modes, AI domain rules, split-routing option and WinDivert emergency shutdown remain unchanged.
+- Replaced direct Windows public-DNS configuration with a bundled local DNS proxy based on the official AdGuard dnsproxy 0.87.1 release.
+- The main bypass button starts the proxy on IPv4 and IPv6 loopback, uses Cloudflare and Google DNS-over-HTTPS upstreams with bootstrap addresses, and enables DNS caching.
+- NetPilot verifies both local DNS listeners before changing adapter settings, then verifies system DNS resolution. If any check fails, it restores the saved DNS configuration and stops the proxy.
+- Original DNS settings are backed up per active physical adapter and restored when the bypass is stopped or the app closes. A stale backup is recovered before a new activation.
+- The release ZIP includes and validates dnsproxy.exe alongside NetPilot.exe and winws2.exe.
 
-DNS-over-HTTPS is a resolver transport change, not a VPN. QUIC rules cover UDP/443; this does not guarantee access where the ISP blocks resolver IPs, all UDP, or the destination IP itself.
+This changes DNS transport only. It does not create a VPN or guarantee access if the ISP blocks the destination IP addresses or the DoH upstream connections themselves.

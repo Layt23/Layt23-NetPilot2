@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-24
+  group: netpilot-release-1-2-25
   cancel-in-progress: true
 jobs:
   release:
@@ -34,6 +34,18 @@ jobs:
           Copy-Item (Join-Path $root.FullName 'files\*') .\publish\engine\files -Recurse -Force
           Copy-Item .\profiles .\publish\ -Recurse -Force
           Copy-Item .\README-RELEASE.txt .\publish\README.txt
+      - name: Download and verify local DNS-over-HTTPS proxy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://github.com/AdguardTeam/dnsproxy/releases/download/v0.87.1/dnsproxy-windows-amd64-v0.87.1.zip' -OutFile dnsproxy.zip
+          Expand-Archive .\\dnsproxy.zip -DestinationPath .\\dnsproxy -Force
+          $dns = Get-ChildItem .\\dnsproxy -Filter dnsproxy.exe -Recurse | Select-Object -First 1
+          if (!$dns) { throw 'dnsproxy.exe missing from official AdGuard archive' }
+          New-Item -ItemType Directory -Force .\\publish\\dns | Out-Null
+          Copy-Item $dns.FullName .\\publish\\dns\\dnsproxy.exe -Force
+          $version = & .\\publish\\dns\\dnsproxy.exe --version 2>&1
+          if ($LASTEXITCODE -ne 0 -or ($version -join ' ') -notmatch '0\\.87\\.1') { throw "dnsproxy version validation failed: $version" }
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
@@ -72,20 +84,20 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.24-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.24-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.25-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.25-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
-            foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
+            foreach ($required in @('NetPilot.exe','engine/winws2.exe','dns/dnsproxy.exe','profiles/web-default.conf','profiles/web-light.conf')) {
               if ($names -notcontains $required) { throw "Release ZIP is missing required file: $required" }
             }
           } finally { $archive.Dispose() }
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.24
-          name: NetPilot 1.2.24
+          tag_name: v1.2.25
+          name: NetPilot 1.2.25
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.24-win-x64.zip
+          files: NetPilot-1.2.25-win-x64.zip

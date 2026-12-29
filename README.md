@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.24 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
+NetPilot 1.2.25 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
 
 ## AI services
 
@@ -53,8 +53,8 @@ This requires the Cloudflare WARP desktop client and its local proxy feature. It
 
 ## DNS-over-HTTPS and UDP/QUIC bypass
 
-When the main bypass button is pressed, NetPilot saves DNS server settings for active physical network adapters and switches them to encrypted DNS-over-HTTPS (DoH). Cloudflare and Google resolvers are configured with automatic DoH upgrade and no plaintext UDP fallback. Original DNS servers are restored when the engine is stopped, the application closes, or the engine exits unexpectedly. A backup is kept under %LOCALAPPDATA%\\NetPilot\\dns-backup.json for recovery if Windows refuses restoration.
+When the main bypass button is pressed, NetPilot starts the bundled AdGuard dnsproxy on 127.0.0.1:53 and [::1]:53. The proxy uses Cloudflare and Google DNS-over-HTTPS upstreams with explicit bootstrap IPs and caching. NetPilot checks both local listeners before switching active physical adapters to loopback DNS, then verifies system resolution. Original DNS servers are saved per adapter and restored when the bypass stops or the application closes. A backup is kept under %LOCALAPPDATA%\\NetPilot\\dns-backup.json.
 
 Both profiles include system-wide outbound UDP/443 capture and dedicated QUIC/HTTP/3 desynchronization for ChatGPT/OpenAI, Claude/Anthropic, Gemini and generic web traffic. Generic TLS and QUIC rules apply to other hostnames as well; no Russia-only domain list is required for those rules. DNS-over-HTTPS protects DNS resolution separately from UDP/443 QUIC handling.
 
-DoH requires a Windows version with the built-in DnsClient DoH cmdlets (Windows 11 and supported Windows 10 builds) and working access to at least one configured resolver. If neither Cloudflare nor Google DoH is reachable, NetPilot rolls back the DNS change and does not start the bypass engine.
+The DNS proxy is bundled in the release ZIP; no separate WARP or DNS application is required. If local port 53 is occupied or neither DoH upstream is reachable, NetPilot rolls back DNS changes and does not start the bypass engine.

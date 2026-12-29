@@ -37,3 +37,4 @@
 
 - Removed automatic DNS monitoring, manual site checks, and the diagnostics log.
 - Expanded ChatGPT host coverage for WebSocket, authentication, CDN, WorkOS, uploads and supporting services.
+\n## 1.2.25\n\n- Added a bundled local DNS-over-HTTPS proxy using AdGuard dnsproxy 0.87.1.\n- Added IPv4/IPv6 loopback preflight, DNS adapter backup, and restoration around bypass activation.\n
