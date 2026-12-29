@@ -1,3 +1,9 @@
+# NetPilot 1.2.13
+
+- Added a “Полностью закрыть” button that stops the NetPilot winws2 engine and its child processes, verifies process exit, releases its WinDivert handles, and then closes the application.
+- If the engine cannot be stopped, the application stays open and reports the failure instead of silently exiting.
+- Clarified that a WinDivert driver shared with other software is not forcibly stopped.
+
 # NetPilot 1.2.12
 
 - Added dedicated TLS/TCP and QUIC/HTTP3 desynchronization rules for Claude and Gemini alongside the existing ChatGPT rules.
