@@ -1,0 +1,5 @@
+Third-party component: WinDivert 2.2.2-A
+Project: https://github.com/basil00/WinDivert
+Official release: https://github.com/basil00/WinDivert/releases/tag/v2.2.2
+License selected: GNU Lesser General Public License v3 or later (LGPL-3.0-or-later).
+The release ZIP includes the corresponding upstream source archive and unmodified official runtime binaries.
