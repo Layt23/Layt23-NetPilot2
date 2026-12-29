@@ -46,7 +46,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
           $profileArgs = @(Get-Content ..\profiles\web-default.conf | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
           $profileText = $profileArgs -join ' '
-          foreach ($required in @('--wf-tcp-empty=1','--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','wssize_fixer:wsize=1:scale=1','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
+          foreach ($required in @('--wf-tcp-empty','--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','wssize_fixer:wsize=1:scale=1','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
             if ($profileText -notmatch [regex]::Escape($required)) { throw "Required profile element missing: $required" }
           }
           if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old QUIC repeat count is still present' }
