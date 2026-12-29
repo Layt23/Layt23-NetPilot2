@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.16 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
+NetPilot 1.2.17 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
 
 ## AI services
 
@@ -10,7 +10,7 @@ Dedicated, domain-scoped TCP/TLS and QUIC/HTTP3 rules are enabled for all three 
 - **Claude:** `claude.ai`, `claude.com`, `anthropic.com`, `api.anthropic.com`, `claudeusercontent.com`, `claudemcpcontent.com`.
 - **Gemini:** `gemini.google.com` and Gemini-specific Google API endpoints: `geminiweb-pa.clients6.google.com`, `geminiweb-pa.clients.google.com`, `generativelanguage.googleapis.com`, `cloudaicompanion.googleapis.com`, `alkalimakersuite-pa.clients6.google.com`, `alkalimakersuite-pa.clients.google.com`.
 
-AI service domains are excluded from generic TLS/QUIC chains to prevent overlapping strategies. The hostname cache option is omitted because these strategies inspect TLS ClientHello directly. The rules cover all processes system-wide.
+AI service domains are excluded from generic TLS/QUIC chains to prevent overlapping strategies. TLS fake ClientHello packets use randomized SNI, and the desync rules are limited to the first outgoing packets of each connection. The rules cover all processes system-wide.
 
 ## YouTube
 
@@ -21,8 +21,8 @@ AI service domains are excluded from generic TLS/QUIC chains to prevent overlapp
 
 - HTTP over TCP/80: upstream `fake_default_http` + `multisplit`.
 - General TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`, excluding Googlevideo and AI-service domains.
-- General QUIC over UDP/443: upstream `fake_default_quic` with two repeats, excluding AI-service domains.
-- Process filtering is limited to Chrome, Edge, Firefox, Brave, Opera, Opera GX, Vivaldi, Discord and Telegram. Game clients are not in the application allowlist.
+- General QUIC over UDP/443: upstream `fake_default_quic` with eleven repeats, excluding AI-service domains.
+- The rules are system-wide; there is no process allowlist.
 - The default Window Size mode enables `--wf-tcp-empty`; it can add system-wide capture overhead. Use Light TLS if CPU overhead is high.
 
 ## Important
