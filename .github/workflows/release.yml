@@ -84,4 +84,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.7-win-x64.zip
+          files: NetPilot-1.2.8-win-x64.zip
