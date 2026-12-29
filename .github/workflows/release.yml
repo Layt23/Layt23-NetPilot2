@@ -13,37 +13,44 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Publish self-contained app
-        shell: pwsh
-        run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Download and verify official WinDivert
+      - name: Download and verify zapret2 engine
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Invoke-WebRequest 'https://reqrypt.org/download/WinDivert-2.2.2-A.zip' -OutFile WinDivert.zip
-          $archiveHash = (Get-FileHash .\WinDivert.zip -Algorithm SHA256).Hash.ToLower()
-          if ($archiveHash -ne '63cb41763bb4b20f600b6de04e991a9c2be73279e317d4d82f237b150c5f3f15') { throw "Unexpected WinDivert archive hash: $archiveHash" }
-          Expand-Archive WinDivert.zip -DestinationPath .\windivert
-          $dll = Get-ChildItem .\windivert -Filter WinDivert.dll -Recurse | Where-Object { $_.FullName -match '[\\/]x64[\\/]' } | Select-Object -First 1
-          $sys = Get-ChildItem .\windivert -Filter WinDivert64.sys -Recurse | Select-Object -First 1
-          if (!$dll -or !$sys) { throw 'Official WinDivert x64 runtime files not found.' }
-          if ((Get-FileHash $dll.FullName -Algorithm SHA256).Hash.ToLower() -ne 'c1e060ee19444a259b2162f8af0f3fe8c4428a1c6f694dce20de194ac8d7d9a2') { throw 'WinDivert.dll hash mismatch.' }
-          if ((Get-FileHash $sys.FullName -Algorithm SHA256).Hash.ToLower() -ne '8da085332782708d8767bcace5327a6ec7283c17cfb85e40b03cd2323a90ddc2') { throw 'WinDivert64.sys hash mismatch.' }
-          Copy-Item $dll.FullName .\publish\WinDivert.dll
-          Copy-Item $sys.FullName .\publish\WinDivert64.sys
-          Invoke-WebRequest 'https://reqrypt.org/download/WinDivert-2.2.2-Source.zip' -OutFile .\publish\WinDivert-2.2.2-Source.zip
-          if ((Get-FileHash .\publish\WinDivert-2.2.2-Source.zip -Algorithm SHA256).Hash.ToLower() -ne '8e904fbeef2a6180ffc533e9b636afd14282af7510e421a9cb381d978302acd9') { throw 'WinDivert source archive hash mismatch.' }
-          Copy-Item .\THIRD-PARTY-WINDIVERT.txt .\publish\
+          Invoke-WebRequest 'https://github.com/bol-van/zapret2/releases/download/v1.0.9/zapret2-v1.0.9.zip' -OutFile zapret2.zip
+          $hash = (Get-FileHash .\zapret2.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne 'e0c9bcc6044e285717bab15a2d32f9cb2ea1c266f51bcea03277d6509e47789f') { throw "zapret2 archive SHA256 mismatch: $hash" }
+          Expand-Archive .\zapret2.zip -DestinationPath .\zapret2
+          $root = Get-ChildItem .\zapret2 -Directory | Select-Object -First 1
+          if (!$root) { throw 'zapret2 archive root not found' }
+          $bin = Join-Path $root.FullName 'binaries\windows-x86_64'
+          if (!(Test-Path (Join-Path $bin 'winws2.exe'))) { throw 'winws2.exe missing from official archive' }
+          New-Item -ItemType Directory -Force .\publish\engine, .\publish\engine\lua, .\publish\engine\files | Out-Null
+          Copy-Item (Join-Path $bin '*') .\publish\engine -Recurse -Force
+          Copy-Item (Join-Path $root.FullName 'lua\*') .\publish\engine\lua -Recurse -Force
+          Copy-Item (Join-Path $root.FullName 'files\*') .\publish\engine\files -Recurse -Force
+          Copy-Item .\profiles .\publish\ -Recurse -Force
           Copy-Item .\README-RELEASE.txt .\publish\README.txt
+      - name: Publish self-contained app
+        shell: pwsh
+        run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+      - name: Validate bundled engine profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location .\publish\engine
+          .\winws2.exe --version
+          .\winws2.exe --dry-run @..\profiles\web-default.conf
+          Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.0.0-win-x64.zip -CompressionLevel Optimal
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.1.0-win-x64.zip -CompressionLevel Optimal
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: NetPilot 1.0.0
+          tag_name: v1.1.0
+          name: NetPilot 1.1.0
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md
-          files: NetPilot-1.0.0-win-x64.zip
+          files: NetPilot-1.1.0-win-x64.zip
