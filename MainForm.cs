@@ -200,7 +200,7 @@ internal sealed class MainForm : Form
     {
         // sc.exe uses the same numeric SERVICE_* values on every Windows language.
         var match = System.Text.RegularExpressions.Regex.Match(
-            output, @"(?im)^\\s*(?:STATE|СОСТОЯНИЕ)\\s*:\\s*(\\d+)\\b");
+            output, @"(?im)^\s*(?:STATE|СОСТОЯНИЕ)\s*:\s*(\d+)\b");
         return match.Success && int.TryParse(match.Groups[1].Value, out int state) ? state : -1;
     }
 
