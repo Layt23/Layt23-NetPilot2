@@ -26,6 +26,8 @@ internal sealed class NetworkDiagnostics : IDisposable
         timer.Tick += async (_, _) => await ScanDnsCacheAsync();
     }
 
+    internal void StopMonitoring() => timer.Stop();
+
     internal void Start()
     {
         Write("=== Мониторинг DNS запущен. Новые домены из системного DNS-кэша будут проверяться автоматически. ===");
@@ -126,7 +128,19 @@ internal sealed class NetworkDiagnostics : IDisposable
             using var tcp = new TcpClient();
             try
             {
-                await tcp.ConnectAsync(addresses, port).WaitAsync(TimeSpan.FromSeconds(7));
+                Exception? lastError = null;
+                bool connected = false;
+                foreach (var address in addresses)
+                {
+                    try
+                    {
+                        await tcp.ConnectAsync(address, port).WaitAsync(TimeSpan.FromSeconds(7));
+                        connected = true;
+                        break;
+                    }
+                    catch (Exception ex) { lastError = ex; }
+                }
+                if (!connected) throw lastError ?? new SocketException((int)SocketError.HostUnreachable);
                 Write($"[TCP OK] {host}:{port} — соединение установлено.");
             }
             catch (Exception ex)
