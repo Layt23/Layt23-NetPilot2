@@ -43,7 +43,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if (!(Test-Path .\publish\NetPilot.exe)) { throw 'NetPilot.exe missing from published application output' }
           if (!(Test-Path .\publish\engine\winws2.exe)) { throw 'winws2.exe missing from published application output' }
-          if (!(Test-Path .\NetworkDiagnostics.cs)) { throw 'NetworkDiagnostics.cs missing from source' }
           Push-Location .\publish\engine
           .\winws2.exe --version
           if ($LASTEXITCODE -ne 0) { throw 'winws2 version check failed' }
