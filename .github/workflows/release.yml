@@ -37,7 +37,7 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Validate bundled engine and both Googlevideo profiles
+      - name: Validate bundled engine and Googlevideo/OpenAI profiles
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -53,13 +53,13 @@ jobs:
           foreach ($profile in $profiles) {
             $profileArgs = @(Get-Content $profile.Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
             $profileText = $profileArgs -join ' '
-            foreach ($required in @('--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
+            foreach ($required in @('--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--hostlist-domains=chatgpt.com,openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com','--hostlist-exclude-domains=chatgpt.com,openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com','--name=openai-chatgpt-tls','--name=openai-chatgpt-quic','repeats=4','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
               if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
             }
             foreach ($required in $profile.MustContain) { if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" } }
             foreach ($forbidden in $profile.MustNotContain) { if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): forbidden $forbidden" } }
             if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old QUIC repeat count is still present' }
-            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 3) { throw "$($profile.Mode): expected four protocol profiles" }
+            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected six protocol profiles including OpenAI TLS and QUIC" }
             & .\winws2.exe --dry-run @profileArgs
             if ($LASTEXITCODE -ne 0) { throw "$($profile.Mode): winws2 direct-argument dry-run failed" }
           }
@@ -68,8 +68,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.7-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.7-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.8-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.8-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
@@ -79,9 +79,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.7
-          name: NetPilot 1.2.7
+          tag_name: v1.2.8
+          name: NetPilot 1.2.8
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
-          body_path: CHANGELOG.md
+          body_path: RELEASE-NOTES.md
           files: NetPilot-1.2.7-win-x64.zip
