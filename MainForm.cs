@@ -11,7 +11,7 @@ internal sealed class MainForm : Form
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.13 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.14 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -105,7 +105,13 @@ internal sealed class MainForm : Form
                 profile.Enabled = true;
                 status.Text = "Остановлено";
             }
-            Append("winws2 завершён. Его WinDivert-дескрипторы закрыты; драйвер освобождается Windows после закрытия последнего дескриптора.");
+            Append("winws2 завершён. Закрываю службу драйвера WinDivert…");
+            if (!StopWinDivertDriver())
+            {
+                status.Text = "Драйвер WinDivert ещё загружен";
+                return false;
+            }
+            Append("Служба WinDivert остановлена (или уже не была загружена).");
             return true;
         }
         catch (Exception ex)
@@ -114,6 +120,89 @@ internal sealed class MainForm : Form
             status.Text = "Ошибка остановки";
             return false;
         }
+    }
+
+    private bool StopWinDivertDriver()
+    {
+        // zapret2 v1.0.9 ships WinDivert 2.2.x; its kernel service is named WinDivert2.2.
+        // Keep the legacy service as a fallback for older bundled driver layouts.
+        string[] serviceNames = { "WinDivert2.2", "WinDivert" };
+        foreach (string serviceName in serviceNames)
+        {
+            try
+            {
+                string query = RunSc("query", serviceName);
+                if (query.Contains("1060", StringComparison.OrdinalIgnoreCase) ||
+                    query.Contains("does not exist", StringComparison.OrdinalIgnoreCase) ||
+                    query.Contains("не существует", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!query.Contains("STATE", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (query.Contains("STOPPED", StringComparison.OrdinalIgnoreCase))
+                {
+                    Append($"Служба {serviceName} уже остановлена.");
+                    return true;
+                }
+
+                Append($"Отправляю команду остановки службы {serviceName}…");
+                _ = RunSc("stop", serviceName);
+
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (DateTime.UtcNow < deadline)
+                {
+                    string state = RunSc("query", serviceName);
+                    if (state.Contains("STOPPED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Append($"Служба {serviceName} остановлена.");
+                        return true;
+                    }
+                    if (state.Contains("1060", StringComparison.OrdinalIgnoreCase) ||
+                        state.Contains("does not exist", StringComparison.OrdinalIgnoreCase) ||
+                        state.Contains("не существует", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                    Thread.Sleep(350);
+                }
+
+                Append($"Служба {serviceName} не остановилась. Возможно, WinDivert ещё используют другие процессы.");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Append($"Не удалось остановить {serviceName}: {ex.Message}");
+                return false;
+            }
+        }
+
+        Append("Служба WinDivert не найдена — драйвер уже выгружен или не был запущен.");
+        return true;
+    }
+
+    private static string RunSc(string command, string serviceName)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "sc.exe"),
+                Arguments = $"{command} \\"{serviceName}\\"",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            }
+        };
+        process.Start();
+        string stdout = process.StandardOutput.ReadToEnd();
+        string stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit(5000);
+        if (!process.HasExited)
+        {
+            process.Kill(true);
+            throw new TimeoutException($"sc.exe {command} {serviceName} timed out.");
+        }
+        return stdout + Environment.NewLine + stderr;
     }
 
     private void CloseApplication()
