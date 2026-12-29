@@ -80,7 +80,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.22-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.21-win-x64.zip))
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.22-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf','warp/WarpInstaller.exe')) {
@@ -95,4 +95,4 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.21-win-x64.zip
+          files: NetPilot-1.2.22-win-x64.zip

@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.20 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
+NetPilot 1.2.22 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
 
 ## AI services
 
