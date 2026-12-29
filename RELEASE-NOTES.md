@@ -1,8 +1,9 @@
-# NetPilot 1.2.20
+# NetPilot 1.2.21
 
-- Removed automatic DNS monitoring, manual site checks and the persistent diagnostics log.
-- Expanded ChatGPT host coverage using OpenAI's current network recommendations, including WebSocket, authentication, CDN, WorkOS, uploads and supporting services.
-- Kept dedicated ChatGPT TLS/QUIC rules separate from generic web rules.
-- Preserved the Claude/Gemini rules, both YouTube modes and WinDivert shutdown controls.
+- Added AI-only split routing for ChatGPT/OpenAI and Claude/Anthropic through the Cloudflare WARP desktop client's local SOCKS5 proxy.
+- Added a Windows PAC profile that sends only the selected AI domains through WARP and sends all other domains directly.
+- Added a SOCKS5 handshake and ChatGPT TCP/443 preflight before enabling the route.
+- Added backup and restoration of the previous Windows proxy settings when the route is disabled or NetPilot closes.
+- Kept the existing zapret2 profiles, YouTube modes, and WinDivert emergency shutdown.
 
-This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions or guarantee access when the destination IP itself is blocked or DNS is redirected.
+This feature requires Cloudflare WARP with its local SOCKS5 proxy enabled. NetPilot is not itself a VPN, and consumer WARP does not provide an arbitrary country exit or remove country/account eligibility restrictions.
