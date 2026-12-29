@@ -13,7 +13,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.2 — обход DPI";
+        Text = "NetPilot 1.2.3 — обход DPI";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -25,9 +25,10 @@ internal sealed class MainForm : Form
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
-        Append("Профиль обрабатывает TCP HTTP/TLS и UDP QUIC только для браузеров, Discord и Telegram.");
+        Append("Профиль использует отдельные официальные базовые цепочки Zapret2 для HTTP, TLS и QUIC; фильтр приложений ограничен браузерами, Discord и Telegram.");
         Append("Игровые и неизвестные процессы исключены фильтром приложений. WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
-        Append("Параметры передаются движку напрямую; @config/wordexp не используется.");
+        Append("HTTP: fake_default_http + multisplit; TLS: fake_default_tls + multidisorder; QUIC: fake_default_quic (6 repeats).");
+        Append("Это базовые стратегии upstream, а не гарантия обхода для каждого провайдера.");
         Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 
