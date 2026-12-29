@@ -1,3 +1,10 @@
+# NetPilot 1.2.9
+
+- Added an in-app ChatGPT connectivity check that uses the Windows system resolver, including the active hosts file mapping, and the normal Windows routing table.
+- The check reports the actual local source address and network adapter selected for TCP/443, including whether traffic is using the user's active VPNUS WireGuard adapter.
+- Added a normal HTTPS GET check for chatgpt.com without forcing Cloudflare IP addresses or changing VPN, DNS, hosts, routes, proxy settings, or DPI profiles.
+- Kept both existing Googlevideo strategies and all ChatGPT/OpenAI desynchronization profile rules unchanged.
+
 # NetPilot 1.2.8
 
 - Added dedicated domain-scoped TCP/TLS desynchronization for ChatGPT/OpenAI domains, including `ws.chatgpt.com` WebSocket connections over TCP 443.

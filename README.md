@@ -1,10 +1,10 @@
 # NetPilot
 
-NetPilot 1.2.8 adds dedicated domain-scoped TCP/TLS and QUIC desynchronization profiles for ChatGPT/OpenAI, including `ws.chatgpt.com` WebSocket handshakes over TCP 443. Existing YouTube Googlevideo modes are retained.
+NetPilot 1.2.9 adds a read-only ChatGPT route diagnostic that respects the Windows hosts file and normal routing, and shows whether traffic actually uses the VPNUS WireGuard adapter. Existing ChatGPT/OpenAI DPI profiles and YouTube Googlevideo modes are retained.
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 
-## ChatGPT / OpenAI profile (1.2.8)
+## ChatGPT / OpenAI profile (unchanged in 1.2.9)
 
 - Dedicated TLS rules match `chatgpt.com`, `openai.com`, `oaistatic.com`, `oaiusercontent.com` and `oaistatsig.com`.
 - Dedicated QUIC rules cover the same domains when Edge or another browser negotiates HTTP/3.
@@ -13,7 +13,7 @@ NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI e
 - The official ChatGPT WebSocket destination `wss://ws.chatgpt.com` is covered by the `chatgpt.com` domain rule over TCP 443.
 - These rules apply only to browser processes in the existing allowlist. Game processes remain excluded.
 
-This is a targeted DPI strategy, not a guarantee for every ISP or VPN route. The PowerShell test returning HTTP 200 confirms that the base HTTPS route to `chatgpt.com` works, but it does not prove that Edge's WebSocket, static assets or API requests are all reachable. NetPilot cannot remove geo/IP/account restrictions.
+This is a targeted DPI strategy, not a guarantee for every ISP or VPN route. The built-in **Проверить ChatGPT + VPN** diagnostic uses the Windows system resolver (including the hosts file), makes a normal HTTPS GET without forcing Cloudflare IPs, and reports the source IP and network adapter selected for TCP/443. It is read-only and does not change VPN, DNS, hosts, routes, proxy settings or DPI profiles. A successful root-page response does not prove that Edge's WebSocket, static assets or API requests are all reachable. NetPilot cannot remove geo/IP/account restrictions.
 
 ## YouTube profiles
 

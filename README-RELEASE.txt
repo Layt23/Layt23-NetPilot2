@@ -1,10 +1,15 @@
-NetPilot 1.2.8 — DPI bypass launcher for Windows x64
+NetPilot 1.2.9 — DPI bypass launcher for Windows x64
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
 3. Press “Включить обход”.
 
-This release adds dedicated ChatGPT/OpenAI rules:
+This release adds a read-only ChatGPT route check:
+- Uses the Windows system resolver (including hosts) and normal routing.
+- Shows the selected source IP and adapter for TCP/443, including VPNUS.
+- Performs a regular HTTPS GET without forcing Cloudflare IPs or changing VPN/network settings.
+
+The existing dedicated ChatGPT/OpenAI rules remain unchanged:
 - TLS/TCP 443: chatgpt.com, openai.com, oaistatic.com, oaiusercontent.com and oaistatsig.com, including ws.chatgpt.com WebSocket handshakes.
 - QUIC/UDP 443: a separate strategy for the same OpenAI domain set.
 - OpenAI domains are excluded from generic TLS/QUIC rules to prevent overlapping strategies.
