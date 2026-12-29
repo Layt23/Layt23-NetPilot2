@@ -37,31 +37,39 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Validate bundled engine and Googlevideo profile
+      - name: Validate bundled engine and both Googlevideo profiles
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Push-Location .\publish\engine
           .\winws2.exe --version
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
-          $profileArgs = @(Get-Content ..\profiles\web-default.conf | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
-          $profileText = $profileArgs -join ' '
-          foreach ($required in @('--wf-tcp-empty','--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','wssize_fixer:wsize=1:scale=1','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
-            if ($profileText -notmatch [regex]::Escape($required)) { throw "Required profile element missing: $required" }
+          $profiles = @(
+            @{ Path = '..\profiles\web-default.conf'; Mode = 'Window Size'; MustContain = @('--wf-tcp-empty','wssize_fixer:wsize=1:scale=1'); MustNotContain = @() },
+            @{ Path = '..\profiles\web-light.conf'; Mode = 'Light TLS'; MustContain = @(); MustNotContain = @('--wf-tcp-empty','wssize_fixer') }
+          )
+          foreach ($profile in $profiles) {
+            $profileArgs = @(Get-Content $profile.Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+            $profileText = $profileArgs -join ' '
+            foreach ($required in @('--ipcache-hostname=1','--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--hostlist-exclude-domains=googlevideo.com','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2','--filter-applist=webapps')) {
+              if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
+            }
+            foreach ($required in $profile.MustContain) { if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" } }
+            foreach ($forbidden in $profile.MustNotContain) { if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): forbidden $forbidden" } }
+            if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old QUIC repeat count is still present' }
+            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 3) { throw "$($profile.Mode): expected four protocol profiles" }
+            & .\winws2.exe --dry-run @profileArgs
+            if ($LASTEXITCODE -ne 0) { throw "$($profile.Mode): winws2 direct-argument dry-run failed" }
           }
-          if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old QUIC repeat count is still present' }
-          if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 3) { throw 'Expected separate HTTP, Googlevideo, TLS and QUIC profiles' }
-          & .\winws2.exe --dry-run @profileArgs
-          if ($LASTEXITCODE -ne 0) { throw "winws2 direct-argument dry-run failed" }
           Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.5-win-x64.zip -CompressionLevel Optimal
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.6-win-x64.zip -CompressionLevel Optimal
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.5
-          name: NetPilot 1.2.5
+          tag_name: v1.2.6
+          name: NetPilot 1.2.6
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md

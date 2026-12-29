@@ -13,11 +13,12 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.5 — YouTube CDN";
+        Text = "NetPilot 1.2.6 — YouTube CDN";
         Width = 1020; Height = 670; MinimumSize = new Size(780, 480);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
-        profile.Items.Add("Веб + отдельная стратегия Googlevideo (игры исключены)");
+        profile.Items.Add("Googlevideo: Window Size (текущий режим)");
+        profile.Items.Add("Googlevideo: облегчённый TLS (меньше перехвата)");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
@@ -25,8 +26,9 @@ internal sealed class MainForm : Form
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
-        Append("Добавлен отдельный Googlevideo-профиль: wssize_fixer + multidisorder только для домена googlevideo.com.");
-        Append("Для wssize_fixer включён перехват пустых TCP ACK на 80/443. Это повышает нагрузку на CPU; десинхронизация по-прежнему ограничена браузерами, Discord и Telegram.");
+        Append("Доступны два режима Googlevideo: Window Size (wssize_fixer) и облегчённый TLS без wssize_fixer.");
+        Append("Облегчённый режим предназначен для сравнения стабильности и снижения системного capture overhead.");
+        Append("В режиме Window Size включён перехват пустых TCP ACK. В облегчённом режиме он отключён.");
         Append("Общий TLS-профиль исключает googlevideo.com, чтобы стратегии не накладывались.");
         Append("QUIC использует fake_default_quic с двумя повторами. Игровые процессы не входят в allowlist.");
         Append("Это целевая стратегия для проверки, а не гарантия обхода для каждого провайдера.");
@@ -38,7 +40,8 @@ internal sealed class MainForm : Form
         if (engine is { HasExited: false }) return;
         string root = AppContext.BaseDirectory;
         string exe = Path.Combine(root, "engine", "winws2.exe");
-        string config = Path.Combine(root, "profiles", "web-default.conf");
+        string configName = profile.SelectedIndex == 1 ? "web-light.conf" : "web-default.conf";
+        string config = Path.Combine(root, "profiles", configName);
         if (!File.Exists(exe) || !File.Exists(config))
         {
             MessageBox.Show(this, "Не найдены файлы движка или профиль. Переустановите пакет NetPilot.", "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -96,6 +99,7 @@ internal sealed class MainForm : Form
                 return;
             }
             status.Text = "Обход активен";
+            Append($"Запущен профиль: {(profile.SelectedIndex == 1 ? "облегчённый TLS" : "Window Size")}.");
             Append("winws2 работает. Для остановки нажмите «Остановить».");
         }
         catch (Exception ex)

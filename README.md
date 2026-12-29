@@ -1,8 +1,16 @@
 # NetPilot
 
+NetPilot 1.2.6 adds two selectable Googlevideo modes. Choose one in the GUI before starting the engine.
+
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 
-## Current profile (1.2.5)
+## Profiles (1.2.6)
+
+- **Window Size (default):** uses the dedicated `googlevideo.com` `wssize_fixer` + `multidisorder` strategy and captures empty TCP ACKs. This is the current mode that improved playback, but may add system-wide capture overhead on TCP 80/443.
+- **Light TLS:** uses the dedicated Googlevideo TLS `multidisorder` strategy without `wssize_fixer` and without empty TCP ACK capture. It may reduce overhead, but can be less effective on networks that require receive-window correction.
+- Select the mode before starting. Both modes retain the process allowlist and QUIC handling.
+
+## Profile details (Window Size mode)
 
 - HTTP over TCP/80: upstream `fake_default_http` + `multisplit`.
 - YouTube video CDN over TCP/443: a dedicated `googlevideo.com` profile using upstream `wssize_fixer` and `multidisorder`. The general TLS profile explicitly excludes `googlevideo.com` to avoid applying two strategies to the same connection.

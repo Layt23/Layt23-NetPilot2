@@ -1,3 +1,10 @@
+# NetPilot 1.2.6
+
+- Added a GUI selector for two Googlevideo strategies: existing Window Size (`wssize_fixer`) and a lighter TLS-only mode.
+- Added `profiles/web-light.conf`, which omits `wssize_fixer` and empty TCP ACK capture while retaining domain-scoped Googlevideo TLS desynchronization.
+- Kept Window Size as the default to preserve the user's better playback result.
+- Added CI dry-run validation for both profiles and updated version metadata.
+
 # NetPilot 1.2.5
 
 - Added a dedicated `googlevideo.com` TCP profile using zapret2's built-in `wssize_fixer` and `multidisorder`.
