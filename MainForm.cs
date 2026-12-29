@@ -124,23 +124,24 @@ internal sealed class MainForm : Form
 
     private bool StopWinDivertDriver()
     {
-        // zapret2 v1.0.9 ships WinDivert 2.2.x; its kernel service is named WinDivert2.2.
-        // Keep the legacy service as a fallback for older bundled driver layouts.
+        // zapret2 v1.0.9 uses WinDivert 2.2.x; older builds used the unversioned service.
         string[] serviceNames = { "WinDivert2.2", "WinDivert" };
         foreach (string serviceName in serviceNames)
         {
             try
             {
                 string query = RunSc("query", serviceName);
-                if (query.Contains("1060", StringComparison.OrdinalIgnoreCase) ||
-                    query.Contains("does not exist", StringComparison.OrdinalIgnoreCase) ||
-                    query.Contains("не существует", StringComparison.OrdinalIgnoreCase))
+                if (query.Contains("1060", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (!query.Contains("STATE", StringComparison.OrdinalIgnoreCase))
-                    continue;
+                int state = ReadScState(query);
+                if (state < 0)
+                {
+                    Append($"Не удалось определить состояние службы {serviceName}: {query.Trim()}");
+                    return false;
+                }
 
-                if (query.Contains("STOPPED", StringComparison.OrdinalIgnoreCase))
+                if (state == 1) // SERVICE_STOPPED
                 {
                     Append($"Служба {serviceName} уже остановлена.");
                     return true;
@@ -152,20 +153,25 @@ internal sealed class MainForm : Form
                 var deadline = DateTime.UtcNow.AddSeconds(10);
                 while (DateTime.UtcNow < deadline)
                 {
-                    string state = RunSc("query", serviceName);
-                    if (state.Contains("STOPPED", StringComparison.OrdinalIgnoreCase))
+                    string current = RunSc("query", serviceName);
+                    if (current.Contains("1060", StringComparison.OrdinalIgnoreCase))
+                        return true;
+
+                    int currentState = ReadScState(current);
+                    if (currentState == 1)
                     {
                         Append($"Служба {serviceName} остановлена.");
                         return true;
                     }
-                    if (state.Contains("1060", StringComparison.OrdinalIgnoreCase) ||
-                        state.Contains("does not exist", StringComparison.OrdinalIgnoreCase) ||
-                        state.Contains("не существует", StringComparison.OrdinalIgnoreCase))
-                        return true;
+                    if (currentState < 0)
+                    {
+                        Append($"Не удалось проверить состояние {serviceName}: {current.Trim()}");
+                        return false;
+                    }
                     Thread.Sleep(350);
                 }
 
-                Append($"Служба {serviceName} не остановилась. Возможно, WinDivert ещё используют другие процессы.");
+                Append($"Служба {serviceName} не остановилась за 10 секунд. Возможно, WinDivert ещё используют другие процессы.");
                 return false;
             }
             catch (Exception ex)
@@ -179,6 +185,14 @@ internal sealed class MainForm : Form
         return true;
     }
 
+    private static int ReadScState(string output)
+    {
+        // The numeric SERVICE_* state is stable across Windows display languages.
+        var match = System.Text.RegularExpressions.Regex.Match(
+            output, @"(?im)^\\s*(?:STATE|СОСТОЯНИЕ)\\s*:\\s*(\\d+)\\b");
+        return match.Success && int.TryParse(match.Groups[1].Value, out int state) ? state : -1;
+    }
+
     private static string RunSc(string command, string serviceName)
     {
         using var process = new Process
@@ -186,7 +200,7 @@ internal sealed class MainForm : Form
             StartInfo = new ProcessStartInfo
             {
                 FileName = Path.Combine(Environment.SystemDirectory, "sc.exe"),
-                Arguments = $"{command} \\"{serviceName}\\"",
+                Arguments = $"{command} {serviceName}",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -196,8 +210,7 @@ internal sealed class MainForm : Form
         process.Start();
         string stdout = process.StandardOutput.ReadToEnd();
         string stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit(5000);
-        if (!process.HasExited)
+        if (!process.WaitForExit(5000))
         {
             process.Kill(true);
             throw new TimeoutException($"sc.exe {command} {serviceName} timed out.");
