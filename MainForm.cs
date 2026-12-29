@@ -10,93 +10,32 @@ internal sealed class MainForm : Form
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
-    private readonly AiSplitRouting aiSplitRouting = new();
-    private readonly DnsOverHttps dnsBypass = new();
-    private readonly NumericUpDown warpProxyPort = new() { Minimum = 1, Maximum = 65535, Value = 40000, Width = 82 };
-    private readonly Button enableAiRoute = new() { Text = "Маршрутизация GPT + Claude", AutoSize = true };
-    private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true, Enabled = false };
     internal MainForm()
     {
-        Text = "NetPilot 1.2.25 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.26 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
         profile.Items.Add("Googlevideo: Window Size");
         profile.Items.Add("Googlevideo: облегчённый TLS");
         profile.SelectedIndex = 0;
-        bar.Controls.Add(profile);
-        bar.Controls.Add(new Label { Text = "WARP SOCKS5 порт:", AutoSize = true, Padding = new Padding(4, 8, 0, 0) });
-        bar.Controls.Add(warpProxyPort);
-        bar.Controls.Add(enableAiRoute); bar.Controls.Add(disableAiRoute);
-        bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(emergency); bar.Controls.Add(status);
+        bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(emergency); bar.Controls.Add(status);
         bar.SetFlowBreak(status, true);
         Controls.Add(log); Controls.Add(bar);
         start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
         closeAll.Click += (_, _) => CloseApplication();
         emergency.Click += (_, _) => EmergencyUnload();
-        enableAiRoute.Click += async (_, _) => await EnableAiRouteAsync();
-        disableAiRoute.Click += (_, _) => DisableAiRoute();
-        FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; else DisableAiRoute(silent: true); };
-        if (aiSplitRouting.IsActive) { enableAiRoute.Enabled = false; disableAiRoute.Enabled = true; status.Text = "AI-маршрут активен"; }
+        FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
-        Append("AI Split Routing: ChatGPT и Claude можно направить через локальный SOCKS5-прокси Cloudflare WARP; остальные домены идут напрямую.");
-        Append("Для этого включите в Cloudflare WARP: Preferences → Advanced → Configure Proxy → SOCKS5, порт 40000, затем режим WARP via Local Proxy.");
-        Append("NetPilot проверяет SOCKS5 handshake, создаёт PAC-файл и временно включает системную PAC-маршрутизацию. При закрытии восстанавливает прежние настройки прокси.");
         Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
         Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
-        Append("DNS-защита: локальный dnsproxy отправляет запросы через Cloudflare и Google DoH; системные DNS-серверы переключаются только после проверки IPv4/IPv6 loopback и восстанавливаются при остановке.");
-        Append("UDP/443 (QUIC/HTTP3) обрабатывается отдельными правилами для AI-доменов и остальных сайтов. Общие TCP/TLS и QUIC правила охватывают домены без ручного списка блокировок.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
+        foreach (string recoveryMessage in LegacyNetworkRecovery.Restore()) Append(recoveryMessage);
     }
-    private async Task EnableAiRouteAsync()
-    {
-        enableAiRoute.Enabled = false;
-        try
-        {
-            await aiSplitRouting.EnableAsync((int)warpProxyPort.Value);
-            status.Text = "AI-маршрут активен";
-            disableAiRoute.Enabled = true;
-            Append($"AI Split Routing включён: ChatGPT и Claude через SOCKS5 127.0.0.1:{(int)warpProxyPort.Value}; остальные домены — напрямую.");
-            Append("Проверка SOCKS5 и соединения chatgpt.com:443 пройдена. Откройте сайты заново.");
-        }
-        catch (Exception ex)
-        {
-            status.Text = "AI-маршрут не включён";
-            Append("Не удалось включить AI Split Routing: " + ex.Message);
-            MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        finally
-        {
-            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
-            disableAiRoute.Enabled = aiSplitRouting.IsActive;
-        }
-    }
-
-    private void DisableAiRoute(bool silent = false)
-    {
-        try
-        {
-            aiSplitRouting.Disable();
-            status.Text = "AI-маршрут отключён";
-            Append("Системные настройки прокси восстановлены. AI Split Routing выключен.");
-        }
-        catch (Exception ex)
-        {
-            Append("Не удалось восстановить настройки прокси: " + ex.Message);
-            if (!silent)
-                MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-        finally
-        {
-            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
-            disableAiRoute.Enabled = aiSplitRouting.IsActive;
-        }
-    }
-
     private async Task StartEngineAsync()
     {
         if (engine is { HasExited: false }) return;
@@ -120,13 +59,10 @@ internal sealed class MainForm : Form
             }
         }
         catch (Exception ex) { MessageBox.Show(this, "Не удалось прочитать профиль: " + ex.Message, "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-        try { dnsBypass.Enable(Append); }
-        catch (Exception ex) { status.Text = "DNS-обход не включён"; Append("Не удалось включить защищённый DNS: " + ex.Message); MessageBox.Show(this, ex.Message, "DNS-over-HTTPS", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
-        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; try { dnsBypass.Disable(Append); } catch (Exception ex) { Append("Не удалось автоматически восстановить DNS: " + ex.Message); } })); } catch { } };
+        engine.Exited += (_, _) => { try { BeginInvoke(new Action(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; })); } catch { } };
         try
         {
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
@@ -145,9 +81,7 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            engine?.Dispose(); engine = null;
-            try { dnsBypass.Disable(Append); } catch (Exception dnsEx) { Append("Не удалось восстановить DNS после ошибки запуска: " + dnsEx.Message); }
-            start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Ошибка запуска";
+            engine?.Dispose(); engine = null; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Ошибка запуска";
             MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -183,7 +117,6 @@ internal sealed class MainForm : Form
                 return false;
             }
             Append("Служба WinDivert остановлена (или уже не была загружена).");
-            dnsBypass.Disable(Append);
             return true;
         }
         catch (Exception ex)

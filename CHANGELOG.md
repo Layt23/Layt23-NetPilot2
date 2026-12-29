@@ -1,10 +1,3 @@
-# NetPilot 1.2.24
-
-- Added automatic DNS-over-HTTPS configuration with Cloudflare and Google.
-- Added DNS settings backup and restoration when stopping the bypass.
-- Added DNS preflight and rollback on failure.
-- Documented general UDP/443 QUIC handling for web traffic.
-
 # NetPilot 1.2.15
 
 - Added an explicit emergency WinDivert unload action.
@@ -37,4 +30,11 @@
 
 - Removed automatic DNS monitoring, manual site checks, and the diagnostics log.
 - Expanded ChatGPT host coverage for WebSocket, authentication, CDN, WorkOS, uploads and supporting services.
-\n## 1.2.25\n\n- Added a bundled local DNS-over-HTTPS proxy using AdGuard dnsproxy 0.87.1.\n- Added IPv4/IPv6 loopback preflight, DNS adapter backup, and restoration around bypass activation.\n
+
+
+# NetPilot 1.2.26
+
+- Removed Cloudflare WARP / SOCKS5 / PAC split routing completely.
+- Removed the local DNS-over-HTTPS proxy and all automatic DNS changes.
+- Added one-time startup recovery of DNS and Windows proxy settings left behind by earlier NetPilot versions.
+- Returned the application to the simple zapret2 engine and its existing profiles; no VPN, external proxy or forced DNS is required.

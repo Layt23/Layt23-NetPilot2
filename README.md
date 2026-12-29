@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.25 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
+NetPilot 1.2.26 is a Windows GUI wrapper around upstream **zapret2 / winws2**. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining two YouTube modes.
 
 ## AI services
 
@@ -34,27 +34,3 @@ NetPilot is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account
 The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). WinDivert components are distributed by the upstream project under their own license. See upstream LICENSE and release notes in the bundled engine directory.
 
 
-
-
-## AI-only split routing via Cloudflare WARP
-
-NetPilot can route only ChatGPT and Claude domains through the Cloudflare WARP desktop client's local SOCKS5 proxy. All other domains are returned as `DIRECT` by a Windows PAC file.
-
-1. In Cloudflare WARP, open **Preferences → Advanced → Configure Proxy**.
-2. Enable the local proxy, select **SOCKS5**, and set port **40000** (or enter the same port in NetPilot).
-3. Select **WARP via Local Proxy** in the WARP connection modes and connect WARP.
-4. In NetPilot, click **Маршрутизация GPT + Claude**. NetPilot checks the SOCKS5 handshake and a TCP connection to `chatgpt.com:443` before applying the PAC setting.
-5. Click **Отключить AI-маршрут** or close NetPilot to restore the previous Windows proxy settings.
-
-The PAC routes ChatGPT/OpenAI and Claude/Anthropic domains, including their authentication, static-content and user-content subdomains, through the local SOCKS5 proxy. Everything else bypasses it. If the local proxy stops responding, the AI domains do not silently fall back to a direct connection.
-
-This requires the Cloudflare WARP desktop client and its local proxy feature. It is not a standalone VPN implementation. Consumer WARP does not provide an arbitrary country exit and cannot bypass a service's country/account eligibility restrictions.
-
-
-## DNS-over-HTTPS and UDP/QUIC bypass
-
-When the main bypass button is pressed, NetPilot starts the bundled AdGuard dnsproxy on 127.0.0.1:53 and [::1]:53. The proxy uses Cloudflare and Google DNS-over-HTTPS upstreams with explicit bootstrap IPs and caching. NetPilot checks both local listeners before switching active physical adapters to loopback DNS, then verifies system resolution. Original DNS servers are saved per adapter and restored when the bypass stops or the application closes. A backup is kept under %LOCALAPPDATA%\\NetPilot\\dns-backup.json.
-
-Both profiles include system-wide outbound UDP/443 capture and dedicated QUIC/HTTP/3 desynchronization for ChatGPT/OpenAI, Claude/Anthropic, Gemini and generic web traffic. Generic TLS and QUIC rules apply to other hostnames as well; no Russia-only domain list is required for those rules. DNS-over-HTTPS protects DNS resolution separately from UDP/443 QUIC handling.
-
-The DNS proxy is bundled in the release ZIP; no separate WARP or DNS application is required. If local port 53 is occupied or neither DoH upstream is reachable, NetPilot rolls back DNS changes and does not start the bypass engine.

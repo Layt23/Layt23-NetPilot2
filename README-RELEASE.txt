@@ -1,4 +1,4 @@
-NetPilot 1.2.20 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
+NetPilot 1.2.26 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
@@ -19,18 +19,3 @@ The DPI rules apply system-wide to matching traffic, including browsers and desk
 This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions. Results depend on the ISP, VPN route and filtering method.
 
 System: Windows 10/11 x64. Windows ARM64 is not supported.
-
-
-AI-only split routing:
-- Configure Cloudflare WARP desktop: Preferences > Advanced > Configure Proxy > enable local proxy > SOCKS5 > port 40000.
-- Select WARP via Local Proxy and connect.
-- In NetPilot, select "Маршрутизация GPT + Claude". Only OpenAI/ChatGPT and Claude/Anthropic domains use the local proxy; all other domains go DIRECT.
-- NetPilot checks the SOCKS5 handshake and ChatGPT TCP/443 before applying the PAC file, and restores previous Windows proxy settings when disabled or closed.
-- This is not a standalone VPN and does not change consumer WARP's exit country.
-
-
-DNS + UDP/QUIC:
-- Starting the bypass enables system DoH using Cloudflare and Google, with no plaintext UDP fallback.
-- Original DNS server settings are backed up and restored when the engine stops or exits.
-- Both profiles apply QUIC/HTTP3 UDP 443 rules to AI services and general web traffic.
-- If DoH cannot be configured or verified, NetPilot rolls back DNS changes and does not start winws2.
