@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-22
+  group: netpilot-release-1-2-23
   cancel-in-progress: true
 jobs:
   release:
@@ -32,13 +32,16 @@ jobs:
           Copy-Item (Join-Path $bin '*') .\publish\engine -Recurse -Force
           Copy-Item (Join-Path $root.FullName 'lua\*') .\publish\engine\lua -Recurse -Force
           Copy-Item (Join-Path $root.FullName 'files\*') .\publish\engine\files -Recurse -Force
-          Invoke-WebRequest 'https://downloads.cloudflareclient.com/v1/download/windows/ga' -OutFile .\WarpInstaller.exe
-          $signature = Get-AuthenticodeSignature .\WarpInstaller.exe
+          Invoke-WebRequest 'https://downloads.cloudflareclient.com/v1/download/windows/ga' -OutFile .\WarpInstaller.msi
+          $msiHeader = [System.IO.File]::ReadAllBytes((Resolve-Path .\WarpInstaller.msi))[0..7]
+          $msiMagic = [System.BitConverter]::ToString($msiHeader)
+          if ($msiMagic -ne 'D0-CF-11-E0-A1-B1-1A-E1') { throw "Cloudflare download is not a valid Windows Installer MSI. Header: $msiMagic" }
+          $signature = Get-AuthenticodeSignature .\WarpInstaller.msi
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Cloudflare') {
             throw "Cloudflare WARP installer signature is invalid: $($signature.Status) / $($signature.SignerCertificate.Subject)"
           }
           New-Item -ItemType Directory -Force .\publish\warp | Out-Null
-          Copy-Item .\WarpInstaller.exe .\publish\warp\WarpInstaller.exe
+          Copy-Item .\WarpInstaller.msi .\publish\warp\WarpInstaller.msi
           Copy-Item .\profiles .\publish\ -Recurse -Force
           Copy-Item .\README-RELEASE.txt .\publish\README.txt
       - name: Publish self-contained app
@@ -79,20 +82,20 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.22-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.22-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.23-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.23-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
-            foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf','warp/WarpInstaller.exe')) {
+            foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf','warp/WarpInstaller.msi')) {
               if ($names -notcontains $required) { throw "Release ZIP is missing required file: $required" }
             }
           } finally { $archive.Dispose() }
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.22
-          name: NetPilot 1.2.22
+          tag_name: v1.2.23
+          name: NetPilot 1.2.23
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.22-win-x64.zip
+          files: NetPilot-1.2.23-win-x64.zip

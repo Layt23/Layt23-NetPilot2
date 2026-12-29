@@ -38,8 +38,8 @@ The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). 
 
 ## Cloudflare WARP integration
 
-NetPilot includes the official Cloudflare WARP Windows installer in the release ZIP. Use **Обход GPT + Claude** to install WARP if needed, launch its client, request a connection through `warp-cli`, and verify the actual tunnel using Cloudflare's `warp=on` trace. Use **Отключить WARP** to disconnect.
+NetPilot includes the official Cloudflare WARP Windows MSI installer in the release ZIP. Use **Обход GPT + Claude** to install WARP if needed, launch its client, request a connection through `warp-cli`, and verify the actual tunnel using Cloudflare's `warp=on` trace. Use **Отключить WARP** to disconnect.
 
-WARP is a full-device tunnel: it routes all internet traffic through Cloudflare, not only ChatGPT and Claude. The WARP engine remains a separately installed Windows service; NetPilot bundles the official installer and controls the client rather than embedding or replacing Cloudflare's proprietary service. The installer is checked for a valid Cloudflare Authenticode signature during the release build.
+WARP is a full-device tunnel: it routes all internet traffic through Cloudflare, not only ChatGPT and Claude. The WARP engine remains a separately installed Windows service; NetPilot bundles the official installer and controls the client rather than embedding or replacing Cloudflare's proprietary service. The installer is checked for a valid Windows Installer MSI header and Cloudflare Authenticode signature during the release build. NetPilot launches the package through Windows Installer (`msiexec`), not as an EXE.
 
 Cloudflare WARP does not provide an arbitrary country exit and does not remove a service's country/account eligibility restrictions. The DPI bypass and WARP controls remain separate: the WARP button does not silently alter the existing zapret2 profile.

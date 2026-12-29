@@ -1,3 +1,7 @@
+## 1.2.23
+- Fixed WARP setup by packaging the actual MSI as .msi and installing it with msiexec.
+- Added package-format validation in CI.
+
 ## 1.2.22
 - Added bundled official Cloudflare WARP installer and one-button install/connect/disconnect controls.
 - Added live WARP tunnel verification and CI signature validation.

@@ -1,4 +1,4 @@
-NetPilot 1.2.20 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
+NetPilot 1.2.23 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
@@ -30,7 +30,7 @@ AI-only split routing:
 
 
 CLOUDFLARE WARP
-NetPilot includes the official Cloudflare WARP installer in the warp folder.
+NetPilot includes the official Cloudflare WARP MSI installer in the warp folder. NetPilot runs it through Windows Installer.
 Click "Обход GPT + Claude" to install WARP if needed, start the client,
 connect the WARP tunnel, and verify the live connection.
 WARP routes all device internet traffic, not only ChatGPT and Claude.

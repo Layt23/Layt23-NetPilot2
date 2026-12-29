@@ -6,7 +6,7 @@ namespace NetPilot;
 
 internal sealed class WarpController
 {
-    private const string InstallRelativePath = "warp\\WarpInstaller.exe";
+    private const string InstallRelativePath = "warp\\WarpInstaller.msi";
     private static readonly string InstallDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         "Cloudflare", "Cloudflare WARP");
@@ -21,15 +21,16 @@ internal sealed class WarpController
         {
             string installer = Path.Combine(AppContext.BaseDirectory, InstallRelativePath);
             if (!File.Exists(installer))
-                throw new FileNotFoundException("В архиве NetPilot не найден официальный установщик Cloudflare WARP: " + installer);
+                throw new FileNotFoundException("В архиве NetPilot не найден официальный MSI-установщик Cloudflare WARP: " + installer);
 
-            log("Cloudflare WARP не найден. Запускаю официальный установщик из комплекта NetPilot…");
+            log("Cloudflare WARP не найден. Запускаю MSI-установщик через Windows Installer…");
             using (var setup = Process.Start(new ProcessStartInfo
             {
-                FileName = installer,
+                FileName = Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+                Arguments = "/i \"" + installer + "\" /passive /norestart",
                 UseShellExecute = true,
                 Verb = "runas"
-            }) ?? throw new InvalidOperationException("Не удалось запустить установщик WARP."))
+            }) ?? throw new InvalidOperationException("Не удалось запустить Windows Installer для WARP."))
             {
                 await setup.WaitForExitAsync();
             }
@@ -39,7 +40,7 @@ internal sealed class WarpController
             {
                 LaunchGui();
                 throw new InvalidOperationException(
-                    "Установка WARP не завершилась или клиент ещё не появился. Заверши установку и снова нажми «Обход GPT + Claude».");
+                    "Установка WARP не завершилась или клиент ещё не появился. Проверь окно установки Windows Installer и снова нажми «Обход GPT + Claude».");
             }
             log("Cloudflare WARP установлен.");
         }
