@@ -3,25 +3,27 @@ namespace NetPilot;
 internal sealed class MainForm : Form
 {
     private readonly Button start = new() { Text = "Включить обход", AutoSize = true };
-    private readonly Button stop = new() { Text = "Остановить", AutoSize = true, Enabled = false };
+    private readonly Button stop = new() { Text = "Остановить обход", AutoSize = true, Enabled = false };
+    private readonly Button closeAll = new() { Text = "Полностью закрыть", AutoSize = true };
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.12 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.13 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
         profile.Items.Add("Googlevideo: Window Size");
         profile.Items.Add("Googlevideo: облегчённый TLS");
         profile.SelectedIndex = 0;
-        bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
+        bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
         start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
-        FormClosing += (_, _) => StopEngine();
+        closeAll.Click += (_, _) => CloseApplication();
+        FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
         Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
         Append("AI-домены исключены из общих TLS/QUIC правил, чтобы стратегии не накладывались.");
@@ -78,15 +80,56 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
-    private void StopEngine()
+    private bool StopEngine()
     {
-        try { if (engine is { HasExited: false }) { engine.Kill(true); engine.WaitForExit(3000); } }
-        catch (Exception ex) { Append("Ошибка остановки: " + ex.Message); }
-        finally
+        try
         {
-            engine?.Dispose(); engine = null;
-            if (!IsDisposed) { start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Остановлено"; }
+            if (engine is { HasExited: false })
+            {
+                Append("Останавливаю winws2 и все его дочерние процессы…");
+                engine.Kill(true);
+                if (!engine.WaitForExit(7000))
+                {
+                    Append("winws2 не завершился за 7 секунд. Программа останется открытой, чтобы не оставить обход работающим.");
+                    status.Text = "Не удалось остановить движок";
+                    return false;
+                }
+            }
+
+            engine?.Dispose();
+            engine = null;
+            if (!IsDisposed)
+            {
+                start.Enabled = true;
+                stop.Enabled = false;
+                profile.Enabled = true;
+                status.Text = "Остановлено";
+            }
+            Append("winws2 завершён. Его WinDivert-дескрипторы закрыты; драйвер освобождается Windows после закрытия последнего дескриптора.");
+            return true;
         }
+        catch (Exception ex)
+        {
+            Append("Ошибка остановки: " + ex.Message);
+            status.Text = "Ошибка остановки";
+            return false;
+        }
+    }
+
+    private void CloseApplication()
+    {
+        closeAll.Enabled = false;
+        if (!StopEngine())
+        {
+            closeAll.Enabled = true;
+            MessageBox.Show(this,
+                "Не удалось подтвердить остановку движка. NetPilot оставлен открытым, чтобы не скрывать работающий обход.",
+                "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        Append("Обход остановлен. Закрываю NetPilot.");
+        Close();
     }
     private void SafeAppend(string line) { if (IsDisposed || !IsHandleCreated) return; try { BeginInvoke(new Action(() => Append(line))); } catch { } }
     private void Append(string line) { if (log.TextLength > 120000) log.Clear(); log.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}"); }
