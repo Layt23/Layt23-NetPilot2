@@ -20,7 +20,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Invoke-WebRequest 'https://github.com/basil00/Divert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip' -OutFile WinDivert.zip
+          Invoke-WebRequest 'https://reqrypt.org/download/WinDivert-2.2.2-A.zip' -OutFile WinDivert.zip
           $archiveHash = (Get-FileHash .\WinDivert.zip -Algorithm SHA256).Hash.ToLower()
           if ($archiveHash -ne '63cb41763bb4b20f600b6de04e991a9c2be73279e317d4d82f237b150c5f3f15') { throw "Unexpected WinDivert archive hash: $archiveHash" }
           Expand-Archive WinDivert.zip -DestinationPath .\windivert
@@ -31,7 +31,7 @@ jobs:
           if ((Get-FileHash $sys.FullName -Algorithm SHA256).Hash.ToLower() -ne '8da085332782708d8767bcace5327a6ec7283c17cfb85e40b03cd2323a90ddc2') { throw 'WinDivert64.sys hash mismatch.' }
           Copy-Item $dll.FullName .\publish\WinDivert.dll
           Copy-Item $sys.FullName .\publish\WinDivert64.sys
-          Invoke-WebRequest 'https://github.com/basil00/Divert/releases/download/v2.2.2/WinDivert-2.2.2-Source.zip' -OutFile .\publish\WinDivert-2.2.2-Source.zip
+          Invoke-WebRequest 'https://reqrypt.org/download/WinDivert-2.2.2-Source.zip' -OutFile .\publish\WinDivert-2.2.2-Source.zip
           if ((Get-FileHash .\publish\WinDivert-2.2.2-Source.zip -Algorithm SHA256).Hash.ToLower() -ne '8e904fbeef2a6180ffc533e9b636afd14282af7510e421a9cb381d978302acd9') { throw 'WinDivert source archive hash mismatch.' }
           Copy-Item .\THIRD-PARTY-WINDIVERT.txt .\publish\
           Copy-Item .\README-RELEASE.txt .\publish\README.txt
