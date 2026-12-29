@@ -27,3 +27,5 @@ The winws2 argument file is intentionally kept free of comment lines. winws2 par
 ## Upstream
 
 The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). WinDivert components are distributed by the upstream project under their own license. See upstream LICENSE and release notes in the bundled engine directory.
+
+Build validation is required to pass before the 1.2.1 release artifact is considered ready.
