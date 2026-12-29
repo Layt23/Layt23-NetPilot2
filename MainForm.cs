@@ -19,7 +19,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.7 — YouTube CDN DNS";
+        Text = "NetPilot 1.2.8 — ChatGPT + YouTube";
         Width = 1020; Height = 700; MinimumSize = new Size(780, 500);
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
@@ -44,11 +44,14 @@ internal sealed class MainForm : Form
         FormClosing += (_, _) => StopEngine();
 
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
-        Append("Доступны два режима Googlevideo: Window Size (wssize_fixer) и облегчённый TLS без wssize_fixer.");
+        Append("Добавлены отдельные TCP/TLS и QUIC правила для ChatGPT/OpenAI; WebSocket ws.chatgpt.com проходит через TCP 443.");
+        Append("Правила ChatGPT отделены от Googlevideo и общего TLS/QUIC, чтобы стратегии не накладывались.");
+        Append("Googlevideo Window Size и Light TLS режимы сохранены без изменения.");
         Append("DNS-диагностика независима от DPI-движка и не меняет DNS Windows, маршруты или настройки игр.");
         Append("Введите точный CDN hostname из ERR_NAME_NOT_RESOLVED; если поле пустое, проверяется googlevideo.com.");
         Append("Проверка сравнивает системный DNS с Google и Cloudflare DNS-over-HTTPS.");
-        Append("Игровые процессы не входят в allowlist обхода. Это DPI-обход, не VPN.");
+        Append("Игровые процессы не входят в allowlist обхода. ChatGPT/OpenAI правила применяются только к браузерам из allowlist.");
+        Append("Это DPI-обход, не VPN; географические и IP-ограничения он не снимает.");
     }
 
     private async Task RunDnsDiagnosticsAsync()
