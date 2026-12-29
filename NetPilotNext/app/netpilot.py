@@ -47,6 +47,8 @@ class App(tk.Tk):
         self.config_status = tk.StringVar(value="Конфигурация AmneziaWG не добавлена")
         self.awg_mode = tk.StringVar(value="awg2")
         self.awg_port = tk.StringVar(value="4500")
+        self._awg_selected_mode = "awg2"
+        self._awg_selected_port = "4500"
         self.awg_auto = tk.BooleanVar(value=True)
         self.awg_busy = False
         self.awg_last_ok = 0
@@ -474,7 +476,8 @@ class App(tk.Tk):
             if had_previous and backup.exists():
                 shutil.copy2(backup, active)
                 try:
-                    self._install_warp_tunnel(active)
+                    shutil.copy2(active, candidate)
+                    self._install_warp_tunnel(candidate)
                     self.say_threadsafe("Предыдущая конфигурация восстановлена.")
                 except Exception as restore_error:
                     last_error += f" Не удалось восстановить старую: {restore_error}"
@@ -483,7 +486,8 @@ class App(tk.Tk):
             if was_running and had_previous and backup.exists():
                 try:
                     shutil.copy2(backup, active)
-                    self._install_warp_tunnel(active)
+                    shutil.copy2(active, candidate)
+                    self._install_warp_tunnel(candidate)
                 except Exception:
                     pass
             self.after(0, lambda err=str(exc): self._awg_done(False, err))
