@@ -9,10 +9,15 @@ internal sealed class MainForm : Form
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
+    private readonly TextBox diagnosticAddress = new() { Width = 250, PlaceholderText = "URL или домен для проверки" };
+    private readonly Button checkSite = new() { Text = "Проверить сайт", AutoSize = true };
+    private readonly Button openDiagnosticLog = new() { Text = "Открыть лог диагностики", AutoSize = true };
+    private readonly CheckBox monitorDns = new() { Text = "Автоматически отслеживать сайты", AutoSize = true, Checked = true };
+    private readonly NetworkDiagnostics diagnostics = new();
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.17 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.18 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -20,13 +25,22 @@ internal sealed class MainForm : Form
         profile.Items.Add("Googlevideo: облегчённый TLS");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(emergency); bar.Controls.Add(status);
+        bar.SetFlowBreak(status, true);
+        bar.Controls.Add(diagnosticAddress); bar.Controls.Add(checkSite); bar.Controls.Add(openDiagnosticLog); bar.Controls.Add(monitorDns);
         Controls.Add(log); Controls.Add(bar);
         start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
         closeAll.Click += (_, _) => CloseApplication();
         emergency.Click += (_, _) => EmergencyUnload();
+        checkSite.Click += async (_, _) => await diagnostics.CheckAddressAsync(diagnosticAddress.Text.Trim());
+        diagnosticAddress.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await diagnostics.CheckAddressAsync(diagnosticAddress.Text.Trim()); } };
+        openDiagnosticLog.Click += (_, _) => OpenDiagnosticLog();
+        monitorDns.CheckedChanged += (_, _) => { if (monitorDns.Checked) diagnostics.Start(); else diagnostics.StopMonitoring(); };
         FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
+        diagnostics.Message += SafeAppend;
+        diagnostics.Start();
         Append("NetPilot использует zapret2 / winws2.");
+        Append("Диагностика автоматически отслеживает DNS-кэш Windows и проверяет DNS, TCP, TLS и HTTP. Имена, скрытые браузерным DoH/QUIC, могут не попасть в DNS-кэш.");
         Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
         Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
@@ -34,6 +48,17 @@ internal sealed class MainForm : Form
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
     }
+    private void OpenDiagnosticLog()
+    {
+        try
+        {
+            string path = diagnostics.LogPath;
+            if (!File.Exists(path)) File.WriteAllText(path, "NetPilot diagnostics" + Environment.NewLine);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) { Append("Не удалось открыть лог: " + ex.Message); }
+    }
+
     private async Task StartEngineAsync()
     {
         if (engine is { HasExited: false }) return;
@@ -341,4 +366,9 @@ internal sealed class MainForm : Form
     }
     private void SafeAppend(string line) { if (IsDisposed || !IsHandleCreated) return; try { BeginInvoke(new Action(() => Append(line))); } catch { } }
     private void Append(string line) { if (log.TextLength > 120000) log.Clear(); log.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}"); }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) diagnostics.Dispose();
+        base.Dispose(disposing);
+    }
 }
