@@ -37,6 +37,7 @@ internal sealed class MainForm : Form
         enableAiRoute.Click += async (_, _) => await EnableAiRouteAsync();
         disableAiRoute.Click += (_, _) => DisableAiRoute();
         FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; else DisableAiRoute(silent: true); };
+        if (aiSplitRouting.IsActive) { enableAiRoute.Enabled = false; disableAiRoute.Enabled = true; status.Text = "AI-маршрут активен"; }
         Append("NetPilot использует zapret2 / winws2.");
         Append("AI Split Routing: ChatGPT и Claude можно направить через локальный SOCKS5-прокси Cloudflare WARP; остальные домены идут напрямую.");
         Append("Для этого включите в Cloudflare WARP: Preferences → Advanced → Configure Proxy → SOCKS5, порт 40000, затем режим WARP via Local Proxy.");
