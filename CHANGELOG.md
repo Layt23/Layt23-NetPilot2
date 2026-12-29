@@ -1,10 +1,20 @@
-# NetPilot 1.2.2
+# NetPilot 1.2.3
+
+- Replaced the unvalidated generic TCP strategy with the official zapret2 example chains for HTTP, TLS and QUIC.
+- HTTP/80 now uses the upstream `fake_default_http` + `multisplit` chain.
+- TLS/443 now uses the upstream `fake_default_tls` + `multidisorder` chain.
+- QUIC/UDP 443 now uses the upstream `fake_default_quic` with six repeats.
+- Split HTTP and TLS into separate profiles so payload detection and desynchronization chains match the protocol being handled.
+- Retained the application allowlist: browsers, Discord and Telegram only; game processes are not intentionally desynchronized.
+- Updated release documentation and CI validation to check all three protocol profiles.
+
+Important: these are upstream baseline strategies, not a guarantee for every ISP. NetPilot does not claim that bypass is successful until the target services are tested on the user's network.
+
+## NetPilot 1.2.2
 
 - Fixed the persistent winws2 startup failure by removing the `@config` argument-file path entirely.
-- NetPilot now reads each profile line and passes it as a separate native process argument using .NET ArgumentList. This avoids winws2's shell-style wordexp parser, which was rejecting the profile on the user's Windows installation.
-- CI now validates the exact same direct-argument launch mode with winws2 `--dry-run`, rather than validating a config-file path the app no longer uses.
-- Retains TCP HTTP/TLS and UDP QUIC/HTTP3 profiles with the browser, Discord and Telegram process allowlist.
-- Keeps explicit startup failure reporting.
+- NetPilot now reads each profile line and passes it as a separate native process argument using .NET ArgumentList.
+- CI validates the direct-argument launch mode with winws2 `--dry-run`.
 
 ## NetPilot 1.2.1
 
