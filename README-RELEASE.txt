@@ -1,4 +1,4 @@
-NetPilot 1.2.16 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
+NetPilot 1.2.17 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
