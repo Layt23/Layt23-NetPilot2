@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install --upgrade pyinstaller
-      - run: pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext NetPilotNext/app/netpilot.py
+      - run: pyinstaller --noconfirm --clean --onefile --windowed --uac-admin --name NetPilotNext NetPilotNext/app/netpilot.py
       - name: Verify EXE
         shell: pwsh
         run: |
