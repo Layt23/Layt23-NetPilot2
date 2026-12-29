@@ -8,16 +8,16 @@ internal sealed class MainForm : Form
     private readonly Button stop = new() { Text = "Остановить", AutoSize = true, Enabled = false };
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
-    private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
+    private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.4 — сниженная задержка";
-        Width = 980; Height = 650; MinimumSize = new Size(760, 460);
+        Text = "NetPilot 1.2.5 — YouTube CDN";
+        Width = 1020; Height = 670; MinimumSize = new Size(780, 480);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
-        profile.Items.Add("Веб: TCP + QUIC (низкая задержка, игры исключены)");
+        profile.Items.Add("Веб + отдельная стратегия Googlevideo (игры исключены)");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
@@ -25,10 +25,11 @@ internal sealed class MainForm : Form
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
-        Append("HTTP и TLS используют отдельные базовые цепочки Zapret2; QUIC настроен на 2 повтора для снижения лишнего трафика.");
-        Append("Фильтр приложений ограничен браузерами, Discord и Telegram. Игровые и неизвестные процессы не входят в allowlist.");
-        Append("WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
-        Append("Снижение QUIC repeats с 6 до 2 уменьшает количество fake-пакетов; эффект на скорость зависит от DPI и провайдера.");
+        Append("Добавлен отдельный Googlevideo-профиль: wssize_fixer + multidisorder только для домена googlevideo.com.");
+        Append("Для wssize_fixer включён перехват пустых TCP ACK на 80/443. Это повышает нагрузку на CPU; десинхронизация по-прежнему ограничена браузерами, Discord и Telegram.");
+        Append("Общий TLS-профиль исключает googlevideo.com, чтобы стратегии не накладывались.");
+        Append("QUIC использует fake_default_quic с двумя повторами. Игровые процессы не входят в allowlist.");
+        Append("Это целевая стратегия для проверки, а не гарантия обхода для каждого провайдера.");
         Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 

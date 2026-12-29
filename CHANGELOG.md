@@ -1,19 +1,28 @@
-# NetPilot 1.2.4
+# NetPilot 1.2.5
+
+- Added a dedicated `googlevideo.com` TCP profile using zapret2's built-in `wssize_fixer` and `multidisorder`.
+- Excluded `googlevideo.com` from the generic TLS profile so the two strategies do not overlap.
+- Enabled hostname-to-IP caching required for domain-filtered zero-phase handling.
+- Enabled `--wf-tcp-empty=1`, required by zapret2's Windows `wssize_fixer` implementation to observe the connection and restore TCP window size.
+- Kept QUIC at two repeats and retained the browser/Discord/Telegram process allowlist.
+- Updated UI, documentation and CI validation.
+
+Performance note: empty TCP ACK capture can materially increase CPU usage on Windows. WinDivert captures matching port traffic before winws2 applies the process filter; games are excluded from desynchronization, but capture overhead is not limited to browser processes. Stop NetPilot if CPU usage becomes excessive.
+
+This is a targeted Googlevideo strategy based on zapret2 documentation, not a guarantee for every ISP. It requires real-world testing on the target network.
+
+## NetPilot 1.2.4
 
 - Reduced QUIC fake-packet repeats from 6 to 2 to lower packet overhead and test faster YouTube video startup/streaming.
-- Kept the upstream HTTP and TLS strategy chains unchanged.
-- Kept process allowlisting limited to browsers, Discord and Telegram; game processes remain excluded.
-- Updated the application title, startup diagnostics, README and CI validation for the lower-overhead QUIC profile.
-
-Important: this is a targeted tuning change, not a measured guarantee for every ISP. Real speed and bypass reliability must be tested on the user's network.
+- Kept upstream HTTP and TLS strategy chains unchanged.
+- Kept process allowlisting limited to browsers, Discord and Telegram.
 
 ## NetPilot 1.2.3
 
-- Replaced the unvalidated generic TCP strategy with the official zapret2 example chains for HTTP, TLS and QUIC.
+- Replaced the generic TCP strategy with upstream zapret2 example chains for HTTP, TLS and QUIC.
 - HTTP/80 uses `fake_default_http` + `multisplit`.
 - TLS/443 uses `fake_default_tls` + `multidisorder`.
 - QUIC/UDP 443 used `fake_default_quic` with six repeats.
-- Retained the application allowlist for browsers, Discord and Telegram; game processes are not intentionally desynchronized.
 
 ## NetPilot 1.2.2
 

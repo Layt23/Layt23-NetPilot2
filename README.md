@@ -2,20 +2,24 @@
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 
-## Current profile (1.2.4)
+## Current profile (1.2.5)
 
 - HTTP over TCP/80: upstream `fake_default_http` + `multisplit`.
-- TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`.
-- QUIC over UDP/443: upstream `fake_default_quic` with **two repeats** (reduced from six in 1.2.3 to reduce fake-packet overhead and test lower startup/streaming latency).
+- YouTube video CDN over TCP/443: a dedicated `googlevideo.com` profile using upstream `wssize_fixer` and `multidisorder`. The general TLS profile explicitly excludes `googlevideo.com` to avoid applying two strategies to the same connection.
+- General TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`, excluding the YouTube video CDN.
+- QUIC over UDP/443: upstream `fake_default_quic` with two repeats.
 - Process filtering is limited to browsers, Discord and Telegram. Game clients are not in the application allowlist.
-- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443.
+- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443. `--wf-tcp-empty=1` is enabled because `wssize_fixer` must observe the full TCP flow to restore the receive window after the initial desynchronization phase.
 
-The QUIC change is a lower-overhead tuning attempt, not a measured guarantee: DPI behavior varies by provider. If the provider requires more aggressive QUIC desynchronization, two repeats may reduce bypass reliability. The build pipeline validates configuration parsing and engine startup in dry-run mode; only testing on the target network can establish real-world speed and compatibility.
+## Performance and compatibility notes
+
+The full-flow empty-ACK capture can increase CPU usage, potentially substantially on Windows. The process allowlist prevents game processes from being desynchronized, but matching TCP packets are still captured by WinDivert before the application filter is applied. This profile is intentionally limited to browser/Discord/Telegram flows at the engine level, but capture overhead is system-wide on TCP 80/443. If CPU load becomes excessive, stop NetPilot and use a build without the Googlevideo Window Size strategy.
+
+The YouTube strategy is based on the documented zapret2 `wssize_fixer` mechanism. It is not a guaranteed fix for every ISP; provider-specific DPI behavior still requires live testing.
 
 ## Important limitations
 
 - These are baseline strategies, not ISP-specific auto-detection.
-- WinDivert captures matching port traffic at the kernel boundary before winws2 applies the process filter.
 - Some services may use QUIC on non-standard ports or other UDP protocols; those are not covered.
 - NetPilot is not a VPN and cannot remove geo/IP/account restrictions.
 
