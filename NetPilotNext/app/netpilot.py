@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 NAME = "NetPilot"
-VERSION = "1.2.31"
+VERSION = "1.2.32"
 URL = "https://codeload.github.com/bol-van/zapret-win-bundle/zip/refs/heads/master"
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NetPilot"
 HOME = ROOT / "zapret"
@@ -34,8 +34,8 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"{NAME} {VERSION}")
-        self.geometry("920x700")
-        self.minsize(820, 620)
+        self.geometry("940x800")
+        self.minsize(840, 720)
         self.configure(bg="#0b1020")
         self.proc = None
         self.busy = False
@@ -341,6 +341,8 @@ class App(tk.Tk):
         if not self._awg_paths()[0]:
             messagebox.showwarning(NAME, "Сначала установите AmneziaWG для Windows. Можно использовать приложенный MSI 3.1.0.")
             return
+        self._awg_selected_mode = self.awg_mode.get()
+        self._awg_selected_port = self.awg_port.get()
         self.awg_busy = True
         self.bar.pack(fill="x", pady=(0, 8)); self.bar.start(12)
         self.status.set("Генерация и проверка конфигов…")
@@ -349,9 +351,9 @@ class App(tk.Tk):
 
     def _request_warp_configs(self):
         payload = {
-            "mode": self.awg_mode.get(),
+            "mode": self._awg_selected_mode,
             "count": 3,
-            "warpPort": int(self.awg_port.get()),
+            "warpPort": int(self._awg_selected_port),
             "endpointMode": "hostname",
             "persistentKeepalive": 25
         }
