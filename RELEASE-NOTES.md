@@ -1,4 +1,7 @@
-# NetPilot 1.2.14
+# NetPilot 1.2.15
 
-- Fixed “Полностью закрыть”: after stopping winws2, NetPilot explicitly requests stop of the WinDivert 2.2 kernel service and verifies that it reaches STOPPED.
-- If another process still has WinDivert open, NetPilot reports that the driver cannot yet be unloaded instead of silently claiming full cleanup.
+- Added “ЭКСТРЕННО выгрузить WinDivert” for system-wide emergency cleanup.
+- Finds the real WinDivert driver service from the registered WinDivert64.sys path (the common service name is WinDivert), instead of relying on the incorrect WinDivert2.2 guess.
+- Stops all detected WinDivert driver services and verifies that Windows reports them as STOPPED.
+- Terminates all winws.exe and winws2.exe instances before requesting driver unload.
+- If another application still holds a WinDivert handle, Windows may refuse to unload the kernel driver; NetPilot reports that instead of claiming success.
