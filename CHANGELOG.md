@@ -1,9 +1,17 @@
-# NetPilot 1.1.1
+# NetPilot 1.2.0
+
+- Added a separate UDP 443 profile for QUIC/HTTP3 Initial packets.
+- Uses zapret2's built-in `fake_default_quic` blob with a conservative two-repeat baseline.
+- Applied the same explicit browser/Discord/Telegram process allowlist to the QUIC profile; game and unknown processes remain outside desynchronization handling.
+- Restricted WinDivert capture to TCP 80/443 and outbound UDP 443.
+- Updated the interface and release documentation to show TCP + QUIC support.
+- Added CI dry-run validation for the complete profile.
+
+## NetPilot 1.1.1
 
 - Corrects the release instructions to describe the actual DPI engine launcher.
 - Keeps the bundled zapret2 v1.0.9 engine and process-scoped TCP HTTP/TLS profile.
-- Adds an explicit CI dry-run validation of the profile before packaging.
-- Documents the current QUIC/HTTP3 limitation and the distinction between DPI filtering and geo/IP restrictions.
+- Documents the QUIC/HTTP3 limitation and the distinction between DPI filtering and geo/IP restrictions.
 
 ## NetPilot 1.1.0
 
