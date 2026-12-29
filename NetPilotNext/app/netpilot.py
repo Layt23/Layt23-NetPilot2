@@ -9,6 +9,7 @@ import subprocess
 import urllib.request
 import webbrowser
 import socket
+import ssl
 from pathlib import Path, PurePosixPath
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -214,11 +215,19 @@ class App(tk.Tk):
         self.proc = None
 
     def _score(self):
+        # A TCP connect alone cannot detect TLS/SNI DPI blocking. Complete a TLS
+        # handshake and issue a small HTTPS request to each service.
         score = 0
         for label, host, port in CHECKS:
             try:
-                with socket.create_connection((host, port), timeout=2.2): score += 1
-            except OSError: pass
+                request = urllib.request.Request("https://" + host + "/", headers={"User-Agent": "NetPilot-health-check"})
+                with urllib.request.urlopen(request, timeout=4.0) as response:
+                    if 200 <= response.status < 500: score += 1
+            except urllib.error.HTTPError:
+                # HTTP errors still prove DNS + TCP + TLS worked.
+                score += 1
+            except (OSError, ssl.SSLError, TimeoutError, ValueError):
+                pass
         return score
 
     def auto_select(self):
