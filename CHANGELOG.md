@@ -1,3 +1,8 @@
+## 1.2.22
+- Added bundled official Cloudflare WARP installer and one-button install/connect/disconnect controls.
+- Added live WARP tunnel verification and CI signature validation.
+- Removed the manual SOCKS5/PAC setup from the main UI.
+
 # NetPilot 1.2.15
 
 - Added an explicit emergency WinDivert unload action.

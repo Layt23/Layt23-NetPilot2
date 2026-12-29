@@ -27,3 +27,11 @@ AI-only split routing:
 - In NetPilot, select "Маршрутизация GPT + Claude". Only OpenAI/ChatGPT and Claude/Anthropic domains use the local proxy; all other domains go DIRECT.
 - NetPilot checks the SOCKS5 handshake and ChatGPT TCP/443 before applying the PAC file, and restores previous Windows proxy settings when disabled or closed.
 - This is not a standalone VPN and does not change consumer WARP's exit country.
+
+
+CLOUDFLARE WARP
+NetPilot includes the official Cloudflare WARP installer in the warp folder.
+Click "Обход GPT + Claude" to install WARP if needed, start the client,
+connect the WARP tunnel, and verify the live connection.
+WARP routes all device internet traffic, not only ChatGPT and Claude.
+Use "Отключить WARP" to disconnect it. The WARP service remains installed.

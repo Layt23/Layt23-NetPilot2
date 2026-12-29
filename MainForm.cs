@@ -10,13 +10,12 @@ internal sealed class MainForm : Form
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
-    private readonly AiSplitRouting aiSplitRouting = new();
-    private readonly NumericUpDown warpProxyPort = new() { Minimum = 1, Maximum = 65535, Value = 40000, Width = 82 };
-    private readonly Button enableAiRoute = new() { Text = "Маршрутизация GPT + Claude", AutoSize = true };
-    private readonly Button disableAiRoute = new() { Text = "Отключить AI-маршрут", AutoSize = true, Enabled = false };
+    private readonly WarpController warp = new();
+    private readonly Button enableWarp = new() { Text = "Обход GPT + Claude", AutoSize = true };
+    private readonly Button disableWarp = new() { Text = "Отключить WARP", AutoSize = true, Enabled = false };
     internal MainForm()
     {
-        Text = "NetPilot 1.2.21 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.22 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -24,9 +23,7 @@ internal sealed class MainForm : Form
         profile.Items.Add("Googlevideo: облегчённый TLS");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile);
-        bar.Controls.Add(new Label { Text = "WARP SOCKS5 порт:", AutoSize = true, Padding = new Padding(4, 8, 0, 0) });
-        bar.Controls.Add(warpProxyPort);
-        bar.Controls.Add(enableAiRoute); bar.Controls.Add(disableAiRoute);
+        bar.Controls.Add(enableWarp); bar.Controls.Add(disableWarp);
         bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(emergency); bar.Controls.Add(status);
         bar.SetFlowBreak(status, true);
         Controls.Add(log); Controls.Add(bar);
@@ -34,14 +31,14 @@ internal sealed class MainForm : Form
         stop.Click += (_, _) => StopEngine();
         closeAll.Click += (_, _) => CloseApplication();
         emergency.Click += (_, _) => EmergencyUnload();
-        enableAiRoute.Click += async (_, _) => await EnableAiRouteAsync();
-        disableAiRoute.Click += (_, _) => DisableAiRoute();
-        FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; else DisableAiRoute(silent: true); };
-        if (aiSplitRouting.IsActive) { enableAiRoute.Enabled = false; disableAiRoute.Enabled = true; status.Text = "AI-маршрут активен"; }
+        enableWarp.Click += async (_, _) => await EnableWarpAsync();
+        disableWarp.Click += async (_, _) => await DisableWarpAsync();
+        FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
-        Append("AI Split Routing: ChatGPT и Claude можно направить через локальный SOCKS5-прокси Cloudflare WARP; остальные домены идут напрямую.");
-        Append("Для этого включите в Cloudflare WARP: Preferences → Advanced → Configure Proxy → SOCKS5, порт 40000, затем режим WARP via Local Proxy.");
-        Append("NetPilot проверяет SOCKS5 handshake, создаёт PAC-файл и временно включает системную PAC-маршрутизацию. При закрытии восстанавливает прежние настройки прокси.");
+        Append("Кнопка «Обход GPT + Claude» управляет Cloudflare WARP напрямую: при необходимости запускает официальный установщик, затем подключает WARP.");
+        Append("WARP направляет через туннель весь трафик устройства, а не только ChatGPT и Claude. Для отключения используйте кнопку «Отключить WARP».");
+        Append("Установщик WARP поставляется отдельно в папке warp и проверяется по цифровой подписи Cloudflare в CI.");
+        _ = RefreshWarpStateAsync();
         Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
         Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
@@ -49,48 +46,64 @@ internal sealed class MainForm : Form
         Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
         Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
     }
-    private async Task EnableAiRouteAsync()
+    private async Task EnableWarpAsync()
     {
-        enableAiRoute.Enabled = false;
+        enableWarp.Enabled = false;
         try
         {
-            await aiSplitRouting.EnableAsync((int)warpProxyPort.Value);
-            status.Text = "AI-маршрут активен";
-            disableAiRoute.Enabled = true;
-            Append($"AI Split Routing включён: ChatGPT и Claude через SOCKS5 127.0.0.1:{(int)warpProxyPort.Value}; остальные домены — напрямую.");
-            Append("Проверка SOCKS5 и соединения chatgpt.com:443 пройдена. Откройте сайты заново.");
+            await warp.ConnectAsync(Append);
+            status.Text = "WARP подключён";
+            disableWarp.Enabled = true;
+            Append("WARP-туннель подтверждён проверкой Cloudflare. Перезапустите браузер и проверьте ChatGPT и Claude.");
         }
         catch (Exception ex)
         {
-            status.Text = "AI-маршрут не включён";
-            Append("Не удалось включить AI Split Routing: " + ex.Message);
-            MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            status.Text = "WARP не подключён";
+            Append("Не удалось включить WARP: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Cloudflare WARP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
-            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
-            disableAiRoute.Enabled = aiSplitRouting.IsActive;
+            enableWarp.Enabled = !warp.IsConnected;
+            disableWarp.Enabled = warp.IsConnected;
         }
     }
 
-    private void DisableAiRoute(bool silent = false)
+    private async Task DisableWarpAsync()
     {
+        disableWarp.Enabled = false;
         try
         {
-            aiSplitRouting.Disable();
-            status.Text = "AI-маршрут отключён";
-            Append("Системные настройки прокси восстановлены. AI Split Routing выключен.");
+            await warp.DisconnectAsync(Append);
+            status.Text = "WARP отключён";
+            Append("WARP отключён. Остальные функции NetPilot не затронуты.");
         }
         catch (Exception ex)
         {
-            Append("Не удалось восстановить настройки прокси: " + ex.Message);
-            if (!silent)
-                MessageBox.Show(this, ex.Message, "AI Split Routing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            status.Text = "Ошибка отключения WARP";
+            Append("Не удалось отключить WARP: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Cloudflare WARP", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
-            enableAiRoute.Enabled = !aiSplitRouting.IsActive;
-            disableAiRoute.Enabled = aiSplitRouting.IsActive;
+            enableWarp.Enabled = !warp.IsConnected;
+            disableWarp.Enabled = warp.IsConnected;
+        }
+    }
+
+    private async Task RefreshWarpStateAsync()
+    {
+        try
+        {
+            bool isConnected = await warp.CheckConnectedAsync();
+            if (IsDisposed) return;
+            enableWarp.Enabled = !isConnected;
+            disableWarp.Enabled = isConnected;
+            if (isConnected) status.Text = "WARP уже подключён";
+        }
+        catch (Exception ex)
+        {
+            SafeAppend("Не удалось прочитать состояние WARP: " + ex.Message);
         }
     }
 

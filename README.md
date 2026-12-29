@@ -36,16 +36,10 @@ The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). 
 
 
 
-## AI-only split routing via Cloudflare WARP
+## Cloudflare WARP integration
 
-NetPilot can route only ChatGPT and Claude domains through the Cloudflare WARP desktop client's local SOCKS5 proxy. All other domains are returned as `DIRECT` by a Windows PAC file.
+NetPilot includes the official Cloudflare WARP Windows installer in the release ZIP. Use **Обход GPT + Claude** to install WARP if needed, launch its client, request a connection through `warp-cli`, and verify the actual tunnel using Cloudflare's `warp=on` trace. Use **Отключить WARP** to disconnect.
 
-1. In Cloudflare WARP, open **Preferences → Advanced → Configure Proxy**.
-2. Enable the local proxy, select **SOCKS5**, and set port **40000** (or enter the same port in NetPilot).
-3. Select **WARP via Local Proxy** in the WARP connection modes and connect WARP.
-4. In NetPilot, click **Маршрутизация GPT + Claude**. NetPilot checks the SOCKS5 handshake and a TCP connection to `chatgpt.com:443` before applying the PAC setting.
-5. Click **Отключить AI-маршрут** or close NetPilot to restore the previous Windows proxy settings.
+WARP is a full-device tunnel: it routes all internet traffic through Cloudflare, not only ChatGPT and Claude. The WARP engine remains a separately installed Windows service; NetPilot bundles the official installer and controls the client rather than embedding or replacing Cloudflare's proprietary service. The installer is checked for a valid Cloudflare Authenticode signature during the release build.
 
-The PAC routes ChatGPT/OpenAI and Claude/Anthropic domains, including their authentication, static-content and user-content subdomains, through the local SOCKS5 proxy. Everything else bypasses it. If the local proxy stops responding, the AI domains do not silently fall back to a direct connection.
-
-This requires the Cloudflare WARP desktop client and its local proxy feature. It is not a standalone VPN implementation. Consumer WARP does not provide an arbitrary country exit and cannot bypass a service's country/account eligibility restrictions.
+Cloudflare WARP does not provide an arbitrary country exit and does not remove a service's country/account eligibility restrictions. The DPI bypass and WARP controls remain separate: the WARP button does not silently alter the existing zapret2 profile.
