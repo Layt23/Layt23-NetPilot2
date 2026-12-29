@@ -14,7 +14,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.0 — обход DPI";
+        Text = "NetPilot 1.2.1 — обход DPI";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -22,7 +22,7 @@ internal sealed class MainForm : Form
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
-        start.Click += (_, _) => StartEngine();
+        start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
@@ -31,7 +31,7 @@ internal sealed class MainForm : Form
         Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 
-    private void StartEngine()
+    private async Task StartEngineAsync()
     {
         if (engine is { HasExited: false }) return;
         string root = AppContext.BaseDirectory;
@@ -47,15 +47,39 @@ internal sealed class MainForm : Form
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
-        engine.Exited += (_, _) => { try { BeginInvoke(() => { status.Text = "Движок остановлен"; start.Enabled = true; stop.Enabled = false; }); } catch { } };
+        engine.Exited += (_, _) => { try { BeginInvoke(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; }); } catch { } };
         try
         {
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
-            engine.BeginOutputReadLine(); engine.BeginErrorReadLine();
-            start.Enabled = false; stop.Enabled = true; status.Text = "Обход активен";
-            Append("winws2 запущен с TCP + QUIC профилем. Для остановки нажмите «Остановить».");
+            engine.BeginOutputReadLine();
+            engine.BeginErrorReadLine();
+            start.Enabled = false;
+            stop.Enabled = true;
+            status.Text = "Проверка запуска…";
+            await Task.Delay(900);
+            if (engine == null || engine.HasExited)
+            {
+                int code = engine?.ExitCode ?? -1;
+                status.Text = "Ошибка запуска";
+                start.Enabled = true;
+                stop.Enabled = false;
+                Append($"winws2 завершился сразу после запуска (код {code}). Обход не активен. Проверьте сообщения выше.");
+                engine?.Dispose();
+                engine = null;
+                return;
+            }
+            status.Text = "Обход активен";
+            Append("winws2 работает. Для остановки нажмите «Остановить».");
         }
-        catch (Exception ex) { engine?.Dispose(); engine = null; MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex)
+        {
+            engine?.Dispose();
+            engine = null;
+            start.Enabled = true;
+            stop.Enabled = false;
+            status.Text = "Ошибка запуска";
+            MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void StopEngine()
