@@ -36,6 +36,6 @@ The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). 
 
 ## Site diagnostics
 
-NetPilot watches the Windows DNS cache and checks newly observed public hostnames. Each check records DNS resolution, TCP connection, TLS handshake and an HTTP response separately, with the failing stage and exception in the log. You can also enter a URL/domain and press **Проверить сайт**. **Открыть лог диагностики** opens the persistent log at `%LOCALAPPDATA%\\NetPilot\\diagnostics.log`.
+NetPilot checks public hostnames already present in the Windows DNS cache at startup, then watches for newly added hostnames. Each check records DNS resolution, TCP connection, TLS handshake and an HTTP response separately, with the failing stage and exception in the log. You can also enter a URL/domain and press **Проверить сайт**. **Открыть лог диагностики** opens the persistent log at `%LOCALAPPDATA%\\NetPilot\\diagnostics.log`.
 
 This is network-path diagnostics, not browser instrumentation: it cannot read a browser's internal console, page JavaScript errors, service-worker failures, or requests whose hostnames are hidden by browser DNS-over-HTTPS/QUIC. A successful probe also does not prove that the website's full application works. The log stays on the PC.
