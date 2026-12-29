@@ -1,4 +1,4 @@
-NetPilot 1.2.17 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
+NetPilot 1.2.18 — ChatGPT + Claude + Gemini + YouTube (Windows x64)
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
@@ -19,3 +19,11 @@ The DPI rules apply system-wide to matching traffic, including browsers and desk
 This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions. Results depend on the ISP, VPN route and filtering method.
 
 System: Windows 10/11 x64. Windows ARM64 is not supported.
+
+
+Site diagnostics:
+- New hostnames found in the Windows DNS cache are checked automatically.
+- DNS, TCP, TLS and HTTP stages are logged separately with error details.
+- Enter a URL/domain and press “Проверить сайт” for an immediate check.
+- “Открыть лог диагностики” opens %LOCALAPPDATA%\\NetPilot\\diagnostics.log.
+- This does not inspect browser console/JavaScript errors and may not see hostnames resolved only through browser DoH. Logs remain local.
