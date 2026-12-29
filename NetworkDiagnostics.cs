@@ -16,6 +16,7 @@ internal sealed class NetworkDiagnostics : IDisposable
         "NetPilot", "diagnostics.log");
     private bool firstScan = true;
     private int checkedHosts;
+    private bool limitNoticeWritten;
 
     internal event Action<string>? Message;
     internal string LogPath => logPath;
@@ -77,17 +78,21 @@ internal sealed class NetworkDiagnostics : IDisposable
             if (firstScan)
             {
                 firstScan = false;
-                Write($"[МОНИТОРИНГ] DNS-кэш прочитан: найдено доменов {hosts.Length}. Проверка новых и уже присутствующих записей.");
+                foreach (string cachedHost in hosts) seen.Add(cachedHost);
+                Write($"[МОНИТОРИНГ] DNS-кэш прочитан: {hosts.Length} старых записей учтены. Дальше проверяются новые домены, появляющиеся при открытии сайтов.");
             }
 
             foreach (string host in hosts)
             {
                 if (!seen.Add(host)) continue;
-                if (Interlocked.Increment(ref checkedHosts) > 250)
+                if (Interlocked.Increment(ref checkedHosts) > 1000)
                 {
-                    Write("[МОНИТОРИНГ] Достигнут лимит 250 автоматических проверок за запуск. Ручная проверка URL остаётся доступна.");
-                    timer.Stop();
-                    break;
+                    if (!limitNoticeWritten)
+                    {
+                        limitNoticeWritten = true;
+                        Write("[МОНИТОРИНГ] Достигнут лимит 1000 автоматических проверок за запуск. Ручная проверка URL остаётся доступна.");
+                    }
+                    continue;
                 }
                 _ = CheckHostAsync(host, "https", 443);
             }
