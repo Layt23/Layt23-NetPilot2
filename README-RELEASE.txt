@@ -1,8 +1,8 @@
-NetPilot 1.2.0 — DPI bypass launcher for Windows x64
+NetPilot 1.2.1 — DPI bypass launcher for Windows x64
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
-3. Press “Включить обход”.
+3. Press “Включить обход”. NetPilot checks that winws2 stays running and reports immediate startup failures.
 
 The package includes the upstream zapret2 v1.0.9 winws2 engine, Lua strategy libraries and required Windows runtime files. No separate .NET or WinDivert installation is required.
 
