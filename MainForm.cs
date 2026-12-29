@@ -1,38 +1,152 @@
 using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
 
 namespace NetPilot;
 
 internal sealed class MainForm : Form
 {
+    private static readonly HttpClient DnsHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
     private readonly Button start = new() { Text = "Включить обход", AutoSize = true };
     private readonly Button stop = new() { Text = "Остановить", AutoSize = true, Enabled = false };
+    private readonly Button dnsCheck = new() { Text = "Проверить DNS CDN", AutoSize = true };
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
+    private readonly TextBox cdnHost = new() { Width = 390, PlaceholderText = "Необязательно: rrX---sn-....googlevideo.com" };
     private Process? engine;
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.6 — YouTube CDN";
-        Width = 1020; Height = 670; MinimumSize = new Size(780, 480);
+        Text = "NetPilot 1.2.7 — YouTube CDN DNS";
+        Width = 1020; Height = 700; MinimumSize = new Size(780, 500);
+
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
         profile.Items.Add("Googlevideo: Window Size (текущий режим)");
         profile.Items.Add("Googlevideo: облегчённый TLS (меньше перехвата)");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
-        Controls.Add(log); Controls.Add(bar);
+
+        var dnsBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 0, 10, 10), WrapContents = true };
+        dnsBar.Controls.Add(new Label { Text = "CDN hostname:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+        dnsBar.Controls.Add(cdnHost);
+        dnsBar.Controls.Add(dnsCheck);
+
+        Controls.Add(log);
+        Controls.Add(dnsBar);
+        Controls.Add(bar);
+
         start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
+        dnsCheck.Click += async (_, _) => await RunDnsDiagnosticsAsync();
         FormClosing += (_, _) => StopEngine();
+
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
         Append("Доступны два режима Googlevideo: Window Size (wssize_fixer) и облегчённый TLS без wssize_fixer.");
-        Append("Облегчённый режим предназначен для сравнения стабильности и снижения системного capture overhead.");
-        Append("В режиме Window Size включён перехват пустых TCP ACK. В облегчённом режиме он отключён.");
-        Append("Общий TLS-профиль исключает googlevideo.com, чтобы стратегии не накладывались.");
-        Append("QUIC использует fake_default_quic с двумя повторами. Игровые процессы не входят в allowlist.");
-        Append("Это целевая стратегия для проверки, а не гарантия обхода для каждого провайдера.");
-        Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
+        Append("DNS-диагностика независима от DPI-движка и не меняет DNS Windows, маршруты или настройки игр.");
+        Append("Введите точный CDN hostname из ERR_NAME_NOT_RESOLVED; если поле пустое, проверяется googlevideo.com.");
+        Append("Проверка сравнивает системный DNS с Google и Cloudflare DNS-over-HTTPS.");
+        Append("Игровые процессы не входят в allowlist обхода. Это DPI-обход, не VPN.");
+    }
+
+    private async Task RunDnsDiagnosticsAsync()
+    {
+        string host = cdnHost.Text.Trim().TrimEnd('.');
+        if (string.IsNullOrWhiteSpace(host)) host = "googlevideo.com";
+        if (Uri.CheckHostName(host) != UriHostNameType.Dns || host.Length > 253)
+        {
+            MessageBox.Show(this, "Введи только hostname, без https://, пути и параметров URL.", "Некорректный hostname", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        dnsCheck.Enabled = false;
+        Append($"=== DNS диагностика: {host} ===");
+        try
+        {
+            await CheckSystemDnsAsync(host);
+            await CheckDohAsync("Google DoH", "https://dns.google/resolve?name={0}&type=A", host);
+            await CheckDohAsync("Cloudflare DoH", "https://cloudflare-dns.com/dns-query?name={0}&type=A", host);
+            Append("=== Диагностика завершена. Никакие сетевые настройки не изменялись. ===");
+        }
+        finally
+        {
+            dnsCheck.Enabled = true;
+        }
+    }
+
+    private async Task CheckSystemDnsAsync(string host)
+    {
+        try
+        {
+            IPAddress[] addresses = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(5));
+            string result = addresses.Length == 0 ? "пустой ответ" : string.Join(", ", addresses.Select(x => x.ToString()));
+            Append($"SYSTEM DNS: OK — {result}");
+        }
+        catch (SocketException ex)
+        {
+            Append($"SYSTEM DNS: ошибка — {ex.SocketErrorCode}: {ex.Message}");
+        }
+        catch (TimeoutException)
+        {
+            Append("SYSTEM DNS: тайм-аут после 5 секунд");
+        }
+        catch (Exception ex)
+        {
+            Append($"SYSTEM DNS: ошибка — {ex.Message}");
+        }
+    }
+
+    private async Task CheckDohAsync(string label, string endpoint, string host)
+    {
+        try
+        {
+            string url = string.Format(endpoint, Uri.EscapeDataString(host));
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Accept.ParseAdd("application/dns-json");
+            using HttpResponseMessage response = await DnsHttp.SendAsync(request);
+            string body = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                Append($"{label}: HTTP {(int)response.StatusCode} {response.ReasonPhrase}");
+                return;
+            }
+
+            using JsonDocument json = JsonDocument.Parse(body);
+            int dnsStatus = json.RootElement.TryGetProperty("Status", out JsonElement statusElement) ? statusElement.GetInt32() : -1;
+            string description = dnsStatus switch
+            {
+                0 => "NOERROR",
+                3 => "NXDOMAIN — имя не существует",
+                2 => "SERVFAIL — DNS-сервер не смог обработать запрос",
+                _ => $"DNS status {dnsStatus}"
+            };
+
+            var answers = new List<string>();
+            if (json.RootElement.TryGetProperty("Answer", out JsonElement answerArray) && answerArray.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement answer in answerArray.EnumerateArray())
+                {
+                    if (answer.TryGetProperty("data", out JsonElement data)) answers.Add(data.GetString() ?? data.ToString());
+                }
+            }
+
+            Append(answers.Count > 0
+                ? $"{label}: {description} — {string.Join(", ", answers)}"
+                : $"{label}: {description} — записей A нет");
+        }
+        catch (TaskCanceledException)
+        {
+            Append($"{label}: тайм-аут или запрос отменён");
+        }
+        catch (HttpRequestException ex)
+        {
+            Append($"{label}: сетевая ошибка — {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            Append($"{label}: ошибка ответа — {ex.Message}");
+        }
     }
 
     private async Task StartEngineAsync()
@@ -77,7 +191,7 @@ internal sealed class MainForm : Form
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
-        engine.Exited += (_, _) => { try { BeginInvoke(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; }); } catch { } };
+        engine.Exited += (_, _) => { try { BeginInvoke(() => { status.Text = "Движок завершился"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; }); } catch { } };
         try
         {
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
@@ -85,6 +199,7 @@ internal sealed class MainForm : Form
             engine.BeginErrorReadLine();
             start.Enabled = false;
             stop.Enabled = true;
+            profile.Enabled = false;
             status.Text = "Проверка запуска…";
             await Task.Delay(1200);
             if (engine == null || engine.HasExited)
@@ -93,6 +208,7 @@ internal sealed class MainForm : Form
                 status.Text = "Ошибка запуска";
                 start.Enabled = true;
                 stop.Enabled = false;
+                profile.Enabled = true;
                 Append($"winws2 завершился сразу после запуска (код {code}). Обход не активен. Проверьте сообщения выше.");
                 engine?.Dispose();
                 engine = null;
@@ -108,6 +224,7 @@ internal sealed class MainForm : Form
             engine = null;
             start.Enabled = true;
             stop.Enabled = false;
+            profile.Enabled = true;
             status.Text = "Ошибка запуска";
             MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -123,7 +240,7 @@ internal sealed class MainForm : Form
         finally
         {
             engine?.Dispose(); engine = null;
-            if (!IsDisposed) { start.Enabled = true; stop.Enabled = false; status.Text = "Остановлено"; }
+            if (!IsDisposed) { start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Остановлено"; }
         }
     }
 
