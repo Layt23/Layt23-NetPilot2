@@ -1,4 +1,6 @@
 import os
+import json
+import base64
 import re
 import sys
 import time
@@ -43,11 +45,18 @@ class App(tk.Tk):
         self.status = tk.StringVar(value="Остановлено")
         self.strategy = tk.StringVar(value="Автовыбор не выполнялся")
         self.config_status = tk.StringVar(value="Конфигурация AmneziaWG не добавлена")
+        self.awg_mode = tk.StringVar(value="awg2")
+        self.awg_port = tk.StringVar(value="4500")
+        self.awg_auto = tk.BooleanVar(value=True)
+        self.awg_busy = False
+        self.awg_last_ok = 0
+        self.awg_last_repair = 0
         self._style()
         self._build()
         self.refresh()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(700, self.poll)
+        self.after(60000, self.monitor_awg)
 
     def _style(self):
         s = ttk.Style(self)
@@ -103,12 +112,20 @@ class App(tk.Tk):
         ttk.Button(row, text="Запустить", style="Accent.TButton", command=self.start).pack(side="left", padx=8)
         ttk.Button(row, text="Остановить", style="Stop.TButton", command=self.stop).pack(side="left")
 
-        c = self._card(outer, "03  AmneziaWG", "Импортируйте свой рабочий конфиг. NetPilot проверит формат, сохранит резервную копию предыдущего файла и подготовит замену.")
+        c = self._card(outer, "03  Генератор AmneziaWG / WARP", "Встроенная генерация через API awgconfig.com. NetPilot получает до трёх новых конфигов, по очереди проверяет реальное подключение и оставляет рабочий.")
         ttk.Label(c, textvariable=self.config_status, style="Muted.TLabel").pack(anchor="w", pady=(0, 8))
         row = ttk.Frame(c, style="Card.TFrame"); row.pack(fill="x")
-        ttk.Button(row, text="Импортировать / заменить конфиг", command=self.import_config).pack(side="left")
+        ttk.Label(row, text="Профиль", style="Muted.TLabel").pack(side="left", padx=(0, 6))
+        ttk.Combobox(row, textvariable=self.awg_mode, values=("awg2", "awg31"), state="readonly", width=12).pack(side="left")
+        ttk.Label(row, text="UDP порт", style="Muted.TLabel").pack(side="left", padx=(16, 6))
+        ttk.Combobox(row, textvariable=self.awg_port, values=("4500", "2408", "500", "1701", "880", "8854"), state="readonly", width=9).pack(side="left")
+        ttk.Button(row, text="Сгенерировать и подключить", style="Accent.TButton", command=self.generate_and_connect).pack(side="right")
+        ttk.Checkbutton(c, text="Автоматически создавать и устанавливать новый конфиг при отказе текущего туннеля", variable=self.awg_auto).pack(anchor="w", pady=(10, 0))
+        row = ttk.Frame(c, style="Card.TFrame"); row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text="Импортировать свой .conf", command=self.import_config).pack(side="left")
         ttk.Button(row, text="Открыть папку конфигов", command=self.open_configs).pack(side="left", padx=8)
         ttk.Button(row, text="Клиент AmneziaWG", command=lambda: webbrowser.open("https://github.com/amnezia-vpn/amneziawg-windows-client/releases")).pack(side="right")
+
 
         bottom = ttk.Frame(outer); bottom.pack(fill="both", expand=True)
         status = ttk.Frame(bottom, style="Card.TFrame", padding=12); status.pack(fill="x", pady=(0, 10))
@@ -126,7 +143,8 @@ class App(tk.Tk):
         found = HOME.exists() and any(HOME.rglob("winws2.exe"))
         self.bundle.set("Движок установлен и найден" if found else "Движок ещё не установлен")
         configs = sorted(CONFIGS.glob("*.conf")) if CONFIGS.exists() else []
-        self.config_status.set(f"Сохранено конфигураций: {len(configs)}" if configs else "Конфигурация AmneziaWG не добавлена")
+        active = " · активный туннель" if self._tunnel_exists() else ""
+        self.config_status.set((f"Сохранено конфигураций: {len(configs)}" if configs else "Конфигурация AmneziaWG не добавлена") + active)
 
     def install(self):
         if self.busy: return
@@ -284,6 +302,229 @@ class App(tk.Tk):
             self.strategy.set("Рабочая стратегия не найдена")
             self.status.set("Не удалось подтвердить доступность")
             self.say("Ни один профиль не улучшил проверку доступности. Проверьте сеть или используйте VPN.")
+
+
+    def _awg_paths(self):
+        roots = [
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "AmneziaWG",
+            Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "AmneziaWG",
+        ]
+        for root in roots:
+            app = root / "amneziawg.exe"
+            cli = root / "awg.exe"
+            if app.is_file() and cli.is_file():
+                return app, cli
+        for name in ("amneziawg.exe", "awg.exe"):
+            found = shutil.which(name)
+            if found:
+                p = Path(found)
+                other = p.with_name("awg.exe" if name == "amneziawg.exe" else "amneziawg.exe")
+                if other.is_file():
+                    return (p, other) if name == "amneziawg.exe" else (other, p)
+        return None, None
+
+    def _run_awg(self, args, timeout=15):
+        app, cli = self._awg_paths()
+        if not app or not cli:
+            raise RuntimeError("Не найден установленный AmneziaWG. Установите официальный клиент из MSI и повторите.")
+        exe = app if args[0].startswith("/") else cli
+        result = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=timeout,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "неизвестная ошибка").strip()
+            raise RuntimeError(f"AmneziaWG завершился с кодом {result.returncode}: {detail[:500]}")
+        return result.stdout.strip()
+
+    def generate_and_connect(self):
+        if self.awg_busy or self.busy or self.auto_busy:
+            return
+        if not self._awg_paths()[0]:
+            messagebox.showwarning(NAME, "Сначала установите AmneziaWG для Windows. Можно использовать приложенный MSI 3.1.0.")
+            return
+        self.awg_busy = True
+        self.bar.pack(fill="x", pady=(0, 8)); self.bar.start(12)
+        self.status.set("Генерация и проверка конфигов…")
+        self.say("Запрошены новые конфигурации awgconfig.com.")
+        threading.Thread(target=self._generate_worker, daemon=True).start()
+
+    def _request_warp_configs(self):
+        payload = {
+            "mode": self.awg_mode.get(),
+            "count": 3,
+            "warpPort": int(self.awg_port.get()),
+            "endpointMode": "hostname",
+            "persistentKeepalive": 25
+        }
+        request = urllib.request.Request(
+            "https://awgconfig.com/api/warp",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "NetPilot/1.2.32"},
+            method="POST"
+        )
+        with urllib.request.urlopen(request, timeout=45) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        if not result.get("success"):
+            raise RuntimeError("Генератор awgconfig.com не смог создать конфигурацию: " + str(result.get("error", "ошибка API")))
+        entries = result.get("configs") or []
+        if not entries and result.get("content"):
+            entries = [{"content": result["content"]}]
+        decoded = []
+        for entry in entries:
+            raw = entry.get("content")
+            if not raw:
+                continue
+            try:
+                conf = base64.b64decode(raw, validate=True).decode("utf-8")
+            except Exception:
+                conf = raw
+            if "[Interface]" in conf and "[Peer]" in conf:
+                decoded.append(conf)
+        if not decoded:
+            raise RuntimeError("API вернул ответ, но готовые .conf не найдены.")
+        return decoded[:3]
+
+    def _tunnel_exists(self):
+        result = subprocess.run(["sc.exe", "query", "AmneziaWGTunnel$NetPilotWARP"],
+                                capture_output=True, text=True, timeout=8,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return "SERVICE_NAME" in (result.stdout or "")
+
+    def _remove_warp_tunnel(self):
+        app, cli = self._awg_paths()
+        if app:
+            subprocess.run([str(app), "/uninstalltunnelservice", "NetPilotWARP"],
+                           capture_output=True, text=True, timeout=20,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        time.sleep(2)
+
+    def _install_warp_tunnel(self, config_path):
+        app, cli = self._awg_paths()
+        if not app:
+            raise RuntimeError("Клиент AmneziaWG не установлен.")
+        result = subprocess.run([str(app), "/installtunnelservice", str(config_path)],
+                                capture_output=True, text=True, timeout=30,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "ошибка установки службы").strip()
+            raise RuntimeError(detail[:500])
+        time.sleep(3)
+
+    def _handshake_recent(self):
+        app, cli = self._awg_paths()
+        if not cli:
+            return False
+        try:
+            result = subprocess.run([str(cli), "show", "NetPilotWARP", "latest-handshakes"],
+                                    capture_output=True, text=True, timeout=8,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if result.returncode != 0:
+                return False
+            timestamps = [int(x) for x in re.findall(r"(?m)^\S+\s+(\d+)\s*$", result.stdout) if x.isdigit()]
+            return bool(timestamps and max(timestamps) > 0 and time.time() - max(timestamps) < 120)
+        except Exception:
+            return False
+
+    def _warp_http_ok(self):
+        try:
+            req = urllib.request.Request("https://www.cloudflare.com/cdn-cgi/trace",
+                                         headers={"User-Agent": "NetPilot-health-check"})
+            with urllib.request.urlopen(req, timeout=8) as response:
+                body = response.read(12000).decode("utf-8", "ignore")
+            return "warp=on" in body.lower()
+        except Exception:
+            return False
+
+    def _wait_for_warp(self, seconds=35):
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if self._handshake_recent() and self._warp_http_ok():
+                return True
+            time.sleep(3)
+        return False
+
+    def _generate_worker(self):
+        CONFIGS.mkdir(parents=True, exist_ok=True)
+        active = CONFIGS / "active.conf"
+        candidate = CONFIGS / "NetPilotWARP.conf"
+        backup = CONFIGS / f"active.backup-{time.strftime('%Y%m%d-%H%M%S')}.conf"
+        had_previous = active.is_file()
+        was_running = self._tunnel_exists()
+        try:
+            configs = self._request_warp_configs()
+            if had_previous:
+                shutil.copy2(active, backup)
+            if was_running:
+                self._remove_warp_tunnel()
+            last_error = "Handshake/HTTPS через WARP не подтвердились."
+            for index, content in enumerate(configs, 1):
+                candidate.write_text(content, encoding="utf-8")
+                try:
+                    self._install_warp_tunnel(candidate)
+                    if self._wait_for_warp():
+                        shutil.copy2(candidate, active)
+                        self.after(0, lambda i=index: self._awg_done(True, f"Подключение подтверждено: конфигурация {i}/{len(configs)}."))
+                        return
+                    last_error = f"Конфигурация {index}: нет свежего handshake или Cloudflare не подтвердил warp=on."
+                except Exception as exc:
+                    last_error = f"Конфигурация {index}: {exc}"
+                self._remove_warp_tunnel()
+                self.say_threadsafe(last_error)
+            if had_previous and backup.exists():
+                shutil.copy2(backup, active)
+                try:
+                    self._install_warp_tunnel(active)
+                    self.say_threadsafe("Предыдущая конфигурация восстановлена.")
+                except Exception as restore_error:
+                    last_error += f" Не удалось восстановить старую: {restore_error}"
+            self.after(0, lambda err=last_error: self._awg_done(False, err))
+        except Exception as exc:
+            if was_running and had_previous and backup.exists():
+                try:
+                    shutil.copy2(backup, active)
+                    self._install_warp_tunnel(active)
+                except Exception:
+                    pass
+            self.after(0, lambda err=str(exc): self._awg_done(False, err))
+
+    def say_threadsafe(self, value):
+        self.after(0, lambda: self.say(value))
+
+    def _awg_done(self, success, detail):
+        self.awg_busy = False
+        self.bar.stop(); self.bar.pack_forget()
+        self.status.set("AmneziaWG подключён" if success else "Не удалось подключить WARP")
+        self.say(detail)
+        if success:
+            self.awg_last_ok = time.time()
+            self.awg_last_repair = time.time()
+            self.config_status.set("Активный WARP-туннель: NetPilotWARP")
+            messagebox.showinfo(NAME, detail + "\nАвтопроверка туннеля включена согласно настройке.")
+        else:
+            self.config_status.set("Последняя генерация не прошла проверку; предыдущий конфиг сохранён.")
+            messagebox.showwarning(NAME, detail)
+
+    def monitor_awg(self):
+        if self.awg_auto.get() and not self.awg_busy and not self.busy and not self.auto_busy:
+            if (CONFIGS / "active.conf").is_file() and self._tunnel_exists():
+                if time.time() - self.awg_last_repair > 600:
+                    threading.Thread(target=self._monitor_worker, daemon=True).start()
+        self.after(60000, self.monitor_awg)
+
+    def _monitor_worker(self):
+        if self.awg_busy:
+            return
+        healthy = self._handshake_recent() and self._warp_http_ok()
+        if healthy:
+            self.awg_last_ok = time.time()
+            return
+        if time.time() - self.awg_last_repair < 600:
+            return
+        self.awg_last_repair = time.time()
+        self.say_threadsafe("Автодиагностика: туннель не прошёл handshake/HTTPS-проверку. Запускаю замену.")
+        self.awg_busy = True
+        self.after(0, lambda: self.status.set("Автовосстановление AmneziaWG…"))
+        self._generate_worker()
+
 
     def import_config(self):
         source = filedialog.askopenfilename(filetypes=[("AmneziaWG / WireGuard config", "*.conf"), ("Все файлы", "*.*")])
