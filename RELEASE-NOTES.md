@@ -1,6 +1,6 @@
-# NetPilot 1.2.17
+# NetPilot 1.2.18
 
-- Reworked AI-service TLS rules to randomize the fake ClientHello SNI and apply a bounded first-packet strategy.
-- Increased AI-service TLS fake packets to six and QUIC fake packets to eleven, matching the upstream zapret2 strategy patterns.
-- Added explicit TLS protocol filters and bounded packet ranges to the AI-service and general web profiles.
-- Kept the two YouTube modes and the emergency WinDivert shutdown controls.
+- Added automatic discovery of hostnames from the Windows DNS cache and background connectivity checks.
+- Added separate DNS, TCP, TLS and HTTP diagnostics so failures are attributed to the stage where they occur.
+- Added manual URL/domain testing and a persistent local log with timestamps.
+- Kept the existing DPI profiles, YouTube modes and WinDivert shutdown controls unchanged.
