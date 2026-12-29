@@ -22,7 +22,7 @@ System: Windows 10/11 x64. Windows ARM64 is not supported.
 
 
 Site diagnostics:
-- New hostnames found in the Windows DNS cache are checked automatically.
+- Existing cached hostnames are checked at startup; newly appearing hostnames are checked automatically afterward.
 - DNS, TCP, TLS and HTTP stages are logged separately with error details.
 - Enter a URL/domain and press “Проверить сайт” for an immediate check.
 - “Открыть лог диагностики” opens %LOCALAPPDATA%\\NetPilot\\diagnostics.log.
