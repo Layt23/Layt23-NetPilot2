@@ -1,23 +1,15 @@
 # NetPilot Next
 
-Windows GUI for managing the official zapret Windows bundle.
+Windows companion for the official Zapret Windows bundle and user-provided AmneziaWG configs.
 
-## Included in this version
-- Downloads the official `bol-van/zapret-win-bundle` ZIP directly from GitHub.
-- Extracts it into `%LOCALAPPDATA%/NetPilotNext/zapret-win-bundle` with ZIP path traversal checks.
-- Verifies that `winws2.exe` exists before marking installation successful.
-- Finds bundled CMD/BAT preset scripts and lets the user launch/stop one.
-- Does not change DNS, routes, firewall, proxy, registry, or install a VPN automatically.
+## Features
+- Dark, compact control panel.
+- Downloads and validates the upstream Zapret bundle (winws2.exe).
+- Starts and stops CMD/BAT presets without opening a console window.
+- Automatic profile selection: tests up to eight discovered presets against HTTPS endpoints for ChatGPT, Telegram, X, Discord and Claude, then keeps the best-scoring profile.
+- Imports a user-provided AmneziaWG/WireGuard .conf, checks required sections and key fields, and backs up the previously imported config before replacement.
 
-## Important
-The app is a controller for the upstream bundle, not an independently written DPI engine. WinDivert-based interception requires elevated privileges and can conflict with security software. Review the upstream scripts and Windows security prompts before running them.
+## Important AmneziaWG limitation
+NetPilot does not provide VPN servers or generate credentials. A valid config from a VPN provider is required. Imported configs are saved in %LOCALAPPDATA%\\NetPilot\\amnezia-configs\\active.conf for importing into the official AmneziaWG client. The app cannot silently replace an active tunnel inside the third-party client or guarantee that a server works without a real tunnel handshake.
 
-DPI bypass does not provide a foreign exit IP and cannot solve every IP-level block. AmneziaWG/WireGuard requires a separate working configuration and server.
-
-## Upstream
-- https://github.com/bol-van/zapret-win-bundle
-- https://github.com/amnezia-vpn/amneziawg-windows-client/releases
-
-## Build
-`python -m pip install pyinstaller`
-`pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext NetPilotNext/app/netpilot.py`
+Build: pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext NetPilotNext/app/netpilot.py
