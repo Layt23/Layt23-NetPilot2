@@ -44,13 +44,13 @@ jobs:
           Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.1.0-win-x64.zip -CompressionLevel Optimal
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.1.1-win-x64.zip -CompressionLevel Optimal
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: NetPilot 1.1.0
+          tag_name: v1.1.1
+          name: NetPilot 1.1.1
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md
-          files: NetPilot-1.1.0-win-x64.zip
+          files: NetPilot-1.1.1-win-x64.zip
