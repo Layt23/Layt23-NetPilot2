@@ -5,26 +5,29 @@ internal sealed class MainForm : Form
     private readonly Button start = new() { Text = "Включить обход", AutoSize = true };
     private readonly Button stop = new() { Text = "Остановить обход", AutoSize = true, Enabled = false };
     private readonly Button closeAll = new() { Text = "Полностью закрыть", AutoSize = true };
+    private readonly Button emergency = new() { Text = "ЭКСТРЕННО выгрузить WinDivert", AutoSize = true };
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
     private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.14 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.15 — ChatGPT + Claude + Gemini";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
         profile.Items.Add("Googlevideo: Window Size");
         profile.Items.Add("Googlevideo: облегчённый TLS");
         profile.SelectedIndex = 0;
-        bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(status);
+        bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(closeAll); bar.Controls.Add(emergency); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
         start.Click += async (_, _) => await StartEngineAsync();
         stop.Click += (_, _) => StopEngine();
         closeAll.Click += (_, _) => CloseApplication();
+        emergency.Click += (_, _) => EmergencyUnload();
         FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
+        Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
         Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
         Append("AI-домены исключены из общих TLS/QUIC правил, чтобы стратегии не накладывались.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
@@ -124,70 +127,78 @@ internal sealed class MainForm : Form
 
     private bool StopWinDivertDriver()
     {
-        // zapret2 v1.0.9 uses WinDivert 2.2.x; older builds used the unversioned service.
-        string[] serviceNames = { "WinDivert2.2", "WinDivert" };
-        foreach (string serviceName in serviceNames)
+        try
         {
-            try
+            // Discover the actual SCM service name from the loaded driver's image path.
+            // WinDivert 2.2 commonly registers as "WinDivert", not "WinDivert2.2".
+            const string script = "$ErrorActionPreference='SilentlyContinue'; " +
+                "$d=Get-CimInstance Win32_SystemDriver | Where-Object { $_.PathName -match '(?i)WinDivert64\\.sys' -or $_.Name -match '(?i)WinDivert' -or $_.DisplayName -match '(?i)WinDivert' }; " +
+                "$d | ForEach-Object { $_.Name };";
+            string discovered = RunPowerShell(script);
+            var serviceNames = discovered.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            // Standard upstream WinDivert service name fallback.
+            if (!serviceNames.Contains("WinDivert", StringComparer.OrdinalIgnoreCase))
+                serviceNames.Add("WinDivert");
+
+            bool found = false;
+            foreach (string serviceName in serviceNames)
             {
                 string query = RunSc("query", serviceName);
                 if (query.Contains("1060", StringComparison.OrdinalIgnoreCase))
                     continue;
 
+                found = true;
+                Append($"Обнаружена служба драйвера: {serviceName}");
                 int state = ReadScState(query);
-                if (state < 0)
+                if (state == 1)
                 {
-                    Append($"Не удалось определить состояние службы {serviceName}: {query.Trim()}");
-                    return false;
+                    Append($"{serviceName}: уже остановлена.");
+                    continue;
                 }
 
-                if (state == 1) // SERVICE_STOPPED
-                {
-                    Append($"Служба {serviceName} уже остановлена.");
-                    return true;
-                }
+                Append($"Экстренно останавливаю драйвер {serviceName}…");
+                string stopOutput = RunSc("stop", serviceName);
+                if (stopOutput.Contains("1062", StringComparison.OrdinalIgnoreCase))
+                    Append($"{serviceName}: служба уже остановлена.");
 
-                Append($"Отправляю команду остановки службы {serviceName}…");
-                _ = RunSc("stop", serviceName);
-
-                var deadline = DateTime.UtcNow.AddSeconds(10);
+                var deadline = DateTime.UtcNow.AddSeconds(12);
+                bool stopped = false;
                 while (DateTime.UtcNow < deadline)
                 {
                     string current = RunSc("query", serviceName);
-                    if (current.Contains("1060", StringComparison.OrdinalIgnoreCase))
-                        return true;
-
                     int currentState = ReadScState(current);
                     if (currentState == 1)
                     {
-                        Append($"Служба {serviceName} остановлена.");
-                        return true;
+                        stopped = true;
+                        break;
                     }
-                    if (currentState < 0)
-                    {
-                        Append($"Не удалось проверить состояние {serviceName}: {current.Trim()}");
-                        return false;
-                    }
-                    Thread.Sleep(350);
+                    Thread.Sleep(400);
                 }
 
-                Append($"Служба {serviceName} не остановилась за 10 секунд. Возможно, WinDivert ещё используют другие процессы.");
-                return false;
+                if (!stopped)
+                {
+                    Append($"{serviceName}: Windows не выгрузила драйвер. Его ещё удерживает другой процесс или служба.");
+                    return false;
+                }
+                Append($"{serviceName}: драйвер выгружен.");
             }
-            catch (Exception ex)
-            {
-                Append($"Не удалось остановить {serviceName}: {ex.Message}");
-                return false;
-            }
-        }
 
-        Append("Служба WinDivert не найдена — драйвер уже выгружен или не был запущен.");
-        return true;
+            if (!found)
+                Append("Служба WinDivert не найдена: драйвер уже выгружен либо не зарегистрирован.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Append("Ошибка экстренной выгрузки WinDivert: " + ex.Message);
+            return false;
+        }
     }
 
     private static int ReadScState(string output)
     {
-        // The numeric SERVICE_* state is stable across Windows display languages.
+        // sc.exe uses the same numeric SERVICE_* values on every Windows language.
         var match = System.Text.RegularExpressions.Regex.Match(
             output, @"(?im)^\\s*(?:STATE|СОСТОЯНИЕ)\\s*:\\s*(\\d+)\\b");
         return match.Success && int.TryParse(match.Groups[1].Value, out int state) ? state : -1;
@@ -210,12 +221,107 @@ internal sealed class MainForm : Form
         process.Start();
         string stdout = process.StandardOutput.ReadToEnd();
         string stderr = process.StandardError.ReadToEnd();
-        if (!process.WaitForExit(5000))
+        if (!process.WaitForExit(6000))
         {
             process.Kill(true);
             throw new TimeoutException($"sc.exe {command} {serviceName} timed out.");
         }
         return stdout + Environment.NewLine + stderr;
+    }
+
+    private static string RunPowerShell(string script)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-NoProfile");
+        process.StartInfo.ArgumentList.Add("-NonInteractive");
+        process.StartInfo.ArgumentList.Add("-ExecutionPolicy");
+        process.StartInfo.ArgumentList.Add("Bypass");
+        process.StartInfo.ArgumentList.Add("-Command");
+        process.StartInfo.ArgumentList.Add(script);
+        process.Start();
+        string stdout = process.StandardOutput.ReadToEnd();
+        string stderr = process.StandardError.ReadToEnd();
+        if (!process.WaitForExit(12000))
+        {
+            process.Kill(true);
+            throw new TimeoutException("PowerShell driver discovery timed out.");
+        }
+        if (process.ExitCode != 0 && string.IsNullOrWhiteSpace(stdout))
+            throw new InvalidOperationException(stderr);
+        return stdout;
+    }
+
+    private void EmergencyUnload()
+    {
+        var answer = MessageBox.Show(this,
+            "Это аварийная операция для всей системы. NetPilot завершит ВСЕ найденные процессы winws.exe и winws2.exe, затем остановит все обнаруженные службы драйвера WinDivert. Другие программы обхода на этом компьютере могут перестать работать. Продолжить?",
+            "Экстренная выгрузка WinDivert", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (answer != DialogResult.Yes) return;
+
+        emergency.Enabled = false;
+        closeAll.Enabled = false;
+        bool processesStopped = StopAllZapretProcesses();
+        bool driverStopped = StopWinDivertDriver();
+        if (!processesStopped || !driverStopped)
+        {
+            emergency.Enabled = true;
+            closeAll.Enabled = true;
+            MessageBox.Show(this,
+                "Полная выгрузка не подтверждена. Если драйвер всё ещё загружен, его удерживает другой процесс. Смотрите журнал NetPilot.",
+                "WinDivert не выгружен", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        Append("Экстренная остановка завершена: процессы winws и служба WinDivert остановлены.");
+        Close();
+    }
+
+    private bool StopAllZapretProcesses()
+    {
+        bool success = true;
+        foreach (string processName in new[] { "winws2", "winws" })
+        {
+            foreach (Process candidate in Process.GetProcessesByName(processName))
+            {
+                try
+                {
+                    if (candidate.Id == Environment.ProcessId) continue;
+                    Append($"Завершаю {candidate.ProcessName}.exe (PID {candidate.Id})…");
+                    candidate.Kill(true);
+                    if (!candidate.WaitForExit(7000))
+                    {
+                        Append($"Не удалось завершить PID {candidate.Id}.");
+                        success = false;
+                    }
+                    else Append($"PID {candidate.Id} завершён.");
+                }
+                catch (Exception ex)
+                {
+                    Append($"Не удалось завершить {processName} PID {candidate.Id}: {ex.Message}");
+                    success = false;
+                }
+                finally { candidate.Dispose(); }
+            }
+        }
+        if (engine != null)
+        {
+            engine.Dispose();
+            engine = null;
+        }
+        start.Enabled = true;
+        stop.Enabled = false;
+        profile.Enabled = true;
+        return success;
     }
 
     private void CloseApplication()
