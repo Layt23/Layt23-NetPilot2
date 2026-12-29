@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-29
+  group: netpilot-release-1-2-30
   cancel-in-progress: true
 jobs:
   release:
@@ -95,7 +95,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.29-win-x64.zip -CompressionLevel Optimal
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.30-win-x64.zip -CompressionLevel Optimal
           $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.29-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
@@ -106,8 +106,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.29
-          name: NetPilot 1.2.29
+          tag_name: v1.2.30
+          name: NetPilot 1.2.30
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
