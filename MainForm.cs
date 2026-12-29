@@ -9,25 +9,26 @@ internal sealed class MainForm : Form
     private readonly Button stop = new() { Text = "Остановить", AutoSize = true, Enabled = false };
     private readonly Label status = new() { Text = "Готов к запуску", AutoSize = true, Padding = new Padding(12, 8, 8, 0) };
     private readonly TextBox log = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false, Font = new Font("Consolas", 9) };
-    private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 250 };
+    private readonly ComboBox profile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
     private Process? engine;
 
     internal MainForm()
     {
-        Text = "NetPilot — обход DPI";
+        Text = "NetPilot 1.2.0 — обход DPI";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
-        profile.Items.Add("Веб (игры исключены)");
+        profile.Items.Add("Веб: TCP + QUIC (игры исключены)");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
         start.Click += (_, _) => StartEngine();
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
-        Append("NetPilot использует движок zapret2 / winws2.");
-        Append("Профиль ограничен браузерами и Discord/Telegram. Остальные процессы, включая игры, не должны получать desync-обработку.");
-        Append("Важно: это DPI-обход, не VPN. Географические/IP-ограничения он не снимает.");
+        Append("NetPilot использует upstream-движок zapret2 / winws2.");
+        Append("Профиль обрабатывает TCP HTTP/TLS и UDP QUIC только для браузеров, Discord и Telegram.");
+        Append("Игровые и неизвестные процессы исключены фильтром приложений. WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
+        Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 
     private void StartEngine()
@@ -52,7 +53,7 @@ internal sealed class MainForm : Form
             if (!engine.Start()) throw new InvalidOperationException("winws2 не запустился.");
             engine.BeginOutputReadLine(); engine.BeginErrorReadLine();
             start.Enabled = false; stop.Enabled = true; status.Text = "Обход активен";
-            Append("winws2 запущен. Для остановки нажмите «Остановить».");
+            Append("winws2 запущен с TCP + QUIC профилем. Для остановки нажмите «Остановить».");
         }
         catch (Exception ex) { engine?.Dispose(); engine = null; MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
