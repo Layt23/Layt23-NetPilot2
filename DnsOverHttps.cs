@@ -14,14 +14,17 @@ $ErrorActionPreference = 'Stop'
 Import-Module DnsClient -ErrorAction Stop
 $adapters = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' })
 if ($adapters.Count -eq 0) { throw 'No active physical adapter.' }
-$backup = @()
-foreach ($adapter in $adapters) {
-    foreach ($family in @('IPv4','IPv6')) {
-        $entry = Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily $family -ErrorAction Stop
-        $backup += [pscustomobject]@{ InterfaceIndex=[int]$adapter.ifIndex; InterfaceAlias=[string]$adapter.Name; AddressFamily=[string]$family; ServerAddresses=@($entry.ServerAddresses) }
+if (!(Test-Path -LiteralPath $BackupPath)) {
+    $backup = @()
+    foreach ($adapter in $adapters) {
+        foreach ($family in @('IPv4','IPv6')) {
+            $entry = Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily $family -ErrorAction Stop
+            $backup += [pscustomobject]@{ InterfaceIndex=[int]$adapter.ifIndex; InterfaceAlias=[string]$adapter.Name; AddressFamily=[string]$family; ServerAddresses=@($entry.ServerAddresses) }
+        }
     }
+    $backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $BackupPath -Encoding UTF8
+    
 }
-$backup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $BackupPath -Encoding UTF8
 $servers = @(
     @{ IP='1.1.1.1'; Template='https://cloudflare-dns.com/dns-query' },
     @{ IP='1.0.0.1'; Template='https://cloudflare-dns.com/dns-query' },
@@ -77,14 +80,11 @@ Remove-Item -LiteralPath $BackupPath -Force
     {
         if (active) return;
         Directory.CreateDirectory(root);
-        if (!File.Exists(BackupPath))
+        try { RunPowerShell(EnableScript, BackupPath); }
+        catch
         {
-            try { RunPowerShell(EnableScript, BackupPath); }
-            catch
-            {
-                if (File.Exists(BackupPath)) { try { RunPowerShell(RestoreScript, BackupPath); } catch { } }
-                throw;
-            }
+            if (File.Exists(BackupPath)) { try { RunPowerShell(RestoreScript, BackupPath); } catch { } }
+            throw;
         }
         active = true;
         log("DNS switched to DoH: Cloudflare + Google over IPv4/IPv6; plaintext UDP fallback disabled.");
