@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-26
+  group: netpilot-release-1-2-27
   cancel-in-progress: true
 jobs:
   release:
@@ -37,7 +37,7 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Validate bundled engine and all profiles
+      - name: Validate bundled engine and targeted profiles
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -53,20 +53,20 @@ jobs:
           foreach ($profile in $profiles) {
             $profileArgs = @(Get-Content $profile.Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
             $profileText = $profileArgs -join ' '
-            foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--name=ai-services-tls','--name=ai-services-quic','chatgpt.com','auth.openai.com','openai.com','ws.chatgpt.com','api.openai.com','cdn.openaimerge.com','cdn.platform.openai.com','cdn.workos.com','files.oaiusercontent.com','challenges.cloudflare.com','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','repeats=6','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
+            foreach ($required in @('--wf-tcp-out=443','--wf-tcp-in=443','--wf-udp-out=443','--filter-tcp=443','--filter-udp=443','--name=ai-services-tls','--name=discord-services-tls','--name=ai-services-quic','--name=discord-services-quic','chatgpt.com','auth.openai.com','api.openai.com','ws.chatgpt.com','cdn.openaimerge.com','files.oaiusercontent.com','challenges.cloudflare.com','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com','repeats=6','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
               if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
             }
-            foreach ($discordDomain in @('discord.com','discord.gg','discordapp.com','discordapp.net','discord.media','discordcdn.com','discordstatus.com')) {
-              if ($profileText -notmatch ('--hostlist-exclude-domains=[^' + "`r`n" + ']*' + [regex]::Escape($discordDomain))) { throw "$($profile.Mode): Discord must be excluded from generic TLS/QUIC rules: $discordDomain" }
+            foreach ($forbidden in @('--filter-tcp=80','--filter-l7=http','--name=web-tls','--name=web-quic','--hostlist-exclude-domains=')) {
+              if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): broad catch-all rule must be absent: $forbidden" }
             }
             foreach ($required in $profile.MustContain) { if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" } }
             foreach ($forbidden in $profile.MustNotContain) { if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): forbidden $forbidden" } }
             if ($profileText -notmatch 'fake_default_quic:repeats=11') { throw "$($profile.Mode): QUIC fake repeat count must be 11" }
             if ($profileText -notmatch 'fake_default_tls:tcp_md5:tcp_seq=-10000:repeats=6') { throw "$($profile.Mode): TLS fake repeat count must be 6" }
             if ($profileText -notmatch "fake_default_tls = tls_mod\(fake_default_tls,'rnd,rndsni'\)") { throw "$($profile.Mode): randomized TLS fake initialization is missing" }
-            if (($profileArgs | Where-Object { $_ -eq '--out-range=-d10' }).Count -lt 4) { throw "$($profile.Mode): expected bounded first-packet strategies" }
-            if ($profileText -match '--filter-applist|--applist=|--ipcache-hostname') { throw 'System-wide profile must not use process filtering or hostname cache' }
-            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected six protocol sections including AI-service TLS and QUIC" }
+            if (($profileArgs | Where-Object { $_ -eq '--out-range=-d10' }).Count -lt 4) { throw "$($profile.Mode): expected bounded first-packet strategies for AI and Discord" }
+            if ($profileText -match '--filter-applist|--applist=|--ipcache-hostname') { throw 'Profiles must not use process filtering or hostname cache' }
+            if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected five domain-scoped protocol sections" }
             & .\winws2.exe --dry-run @profileArgs
             if ($LASTEXITCODE -ne 0) { throw "$($profile.Mode): winws2 direct-argument dry-run failed" }
           }
@@ -75,8 +75,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.26-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.26-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.27-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.27-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
@@ -86,9 +86,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.26
-          name: NetPilot 1.2.26
+          tag_name: v1.2.27
+          name: NetPilot 1.2.27
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.26-win-x64.zip
+          files: NetPilot-1.2.27-win-x64.zip
