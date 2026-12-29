@@ -1,7 +1,7 @@
-NetPilot 1.2.30
+NetPilot 1.2.31
 
-- Adds targeted TLS and QUIC DPI-desynchronization rules for Telegram and X service domains.
-- NetPilot Next can download the official Zapret Windows bundle, verify that winws2.exe is present, discover CMD/BAT presets, and launch or stop a selected preset.
-- Keeps the existing NetPilot application, companion application and targeted DPI profiles; expands selective DNS-over-HTTPS coverage to Telegram and X.
-- NetPilot Next does not provide a VPN server. AmneziaWG/WireGuard still requires a working configuration and server.
-- The companion uses the upstream Zapret bundle; it is a controller/downloader, not an independently developed DPI engine.
+- Обновлён интерфейс NetPilot Next: тёмная панель управления, отдельные карточки движка, стратегий и AmneziaWG.
+- Zapret запускается в скрытом режиме без отдельного окна командной строки; добавлено корректное завершение дерева процессов.
+- Добавлен автоматический перебор до восьми доступных профилей с проверкой HTTPS-доступности ChatGPT, Telegram, X, Discord и Claude; оставляется профиль с лучшим результатом.
+- Добавлен импорт и замена пользовательского конфига AmneziaWG с проверкой обязательных секций и резервным сохранением предыдущей версии.
+- Конфиг AmneziaWG сохраняется локально для импорта в официальный клиент. Рабочий серверный конфиг приложение не генерирует и не может проверить handshake без установленного/подключённого туннеля.
