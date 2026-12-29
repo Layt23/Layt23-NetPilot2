@@ -55,7 +55,7 @@ internal sealed class MainForm:Form
         if(n<20)return;bool outbound=WinDivertNative.IsOutbound(a);int off;byte proto;string src,dst;
         int ver=b[0]>>4;
         if(ver==4){off=(b[0]&15)*4;if(off<20||n<off+8)return;int frag=(b[6]<<8)|b[7];if((frag&0x1fff)!=0)return;proto=b[9];src=new IPAddress(b.AsSpan(12,4)).ToString();dst=new IPAddress(b.AsSpan(16,4)).ToString();}
-        else if(ver==6){if(n<40)return;src=new IPAddress(b.AsSpan(8,16)).ToString();dst=new IPAddress(b.AsSpan(24,16)).ToString();proto=b[6];off=40;for(int i=0;i<8&&proto!=6&&proto!=17;i++){if(proto==44){if(n<off+8)return;int f=(b[off+2]<<8)|b[off+3];if((f&0xfff8)!=0)return;proto=b[off];off+=8;}else if(proto==0||proto==43||proto==60||proto==135||proto==139||proto==140){if(n<off+2)return;int l=(b[off+1]+1)*8;if(n<off+l)return;proto=b[off];off+=l;}else if(proto==51){if(n<off+2)return;int l=(b[off+1]+2)*4;if(n<off+l)return;proto=b[off];off+=l;}else return;}}
+        else if(ver==6){if(n<40)return;src=new IPAddress(b.AsSpan(8,16)).ToString();dst=new IPAddress(b.AsSpan(24,16)).ToString();proto=b[6];off=40;for(int i=0;i<8&&proto!=6&&proto!=17;i++){if(proto==44){if(n<off+8)return;int fragField=(b[off+2]<<8)|b[off+3];if((fragField&0xfff8)!=0)return;proto=b[off];off+=8;}else if(proto==0||proto==43||proto==60||proto==135||proto==139||proto==140){if(n<off+2)return;int l=(b[off+1]+1)*8;if(n<off+l)return;proto=b[off];off+=l;}else if(proto==51){if(n<off+2)return;int l=(b[off+1]+2)*4;if(n<off+l)return;proto=b[off];off+=l;}else return;}}
         else return;
         if(proto!=6&&proto!=17||n<off+(proto==6?20:8))return;
         int sp=(b[off]<<8)|b[off+1],dp=(b[off+2]<<8)|b[off+3];string local=outbound?src:dst,remote=outbound?dst:src;int lp=outbound?sp:dp,rp=outbound?dp:sp;
