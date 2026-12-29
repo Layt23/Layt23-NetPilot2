@@ -12,7 +12,7 @@ internal sealed class MainForm : Form
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.26 — ChatGPT + Claude + Gemini";
+        Text = "NetPilot 1.2.27 — ChatGPT + Claude + Gemini + Discord";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -29,11 +29,14 @@ internal sealed class MainForm : Form
         FormClosing += (_, e) => { if (!StopEngine()) e.Cancel = true; };
         Append("NetPilot использует zapret2 / winws2.");
         Append("Экстренная выгрузка останавливает все найденные службы WinDivert и процессы winws/winws2.");
-        Append("ChatGPT, Claude и Gemini обрабатываются отдельными правилами TLS и QUIC.");
+        Append("ChatGPT, Claude, Gemini и Discord обрабатываются отдельными правилами TLS и QUIC.");
         Append("Добавлены домены авторизации, WebSocket, API и Cloudflare challenge для AI-сервисов.");
+        Append("Для Discord добавлены отдельные правила TLS и QUIC по доменам Discord.");
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
-        Append("Фильтр по приложениям отключён: правила применяются ко всему исходящему трафику системы на TCP/UDP 443.");
-        Append("Это системный DPI-обход, не VPN. Он не снимает географические, IP- или аккаунтные ограничения.");
+        Append("DPI-обработка ограничена доменами ChatGPT, Claude, Gemini, Discord и googlevideo.com; общие правила для всех сайтов отключены.");
+        Append("Остальной трафик, включая игровые серверы на других доменах и портах, не перенаправляется и не подвергается десинхронизации.");
+        Append("Это DPI-обход, не VPN: DNS не меняется, маршруты не перенастраиваются, IP/геоблокировки не снимаются.");
+        Append("Голосовой UDP Discord на портах вне 443 не туннелируется и этим профилем не обходится.");
         foreach (string recoveryMessage in LegacyNetworkRecovery.Restore()) Append(recoveryMessage);
     }
     private async Task StartEngineAsync()
