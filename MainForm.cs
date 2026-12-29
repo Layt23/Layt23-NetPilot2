@@ -12,7 +12,7 @@ internal sealed class MainForm : Form
     private Process? engine;
     internal MainForm()
     {
-        Text = "NetPilot 1.2.27 — ChatGPT + Claude + Gemini + Discord";
+        Text = "NetPilot 1.2.28 — ChatGPT + Claude + Gemini + Discord";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -35,9 +35,10 @@ internal sealed class MainForm : Form
         Append("Googlevideo: доступны режимы Window Size и облегчённый TLS.");
         Append("DPI-обработка ограничена доменами ChatGPT, Claude, Gemini, Discord и googlevideo.com; общие правила для всех сайтов отключены.");
         Append("Остальной трафик, включая игровые серверы на других доменах и портах, не перенаправляется и не подвергается десинхронизации.");
-        Append("Это DPI-обход, не VPN: DNS не меняется, маршруты не перенастраиваются, IP/геоблокировки не снимаются.");
+        Append("DNS для доменов ChatGPT, Claude, Gemini и Discord направляется через выборочный NRPT + DoH Cloudflare/Google; DNS остальных доменов и сетевые маршруты не меняются.");
         Append("Голосовой UDP Discord на портах вне 443 не туннелируется и этим профилем не обходится.");
         foreach (string recoveryMessage in LegacyNetworkRecovery.Restore()) Append(recoveryMessage);
+        foreach (string dnsMessage in SelectiveDnsRouting.Recover()) Append(dnsMessage);
     }
     private async Task StartEngineAsync()
     {
@@ -48,6 +49,16 @@ internal sealed class MainForm : Form
         if (!File.Exists(exe) || !File.Exists(config))
         {
             MessageBox.Show(this, "Не найдены файлы движка или профиль. Распакуйте ZIP полностью и запустите NetPilot.exe из папки.", "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        try
+        {
+            foreach (string dnsMessage in SelectiveDnsRouting.Enable()) Append(dnsMessage);
+        }
+        catch (Exception ex)
+        {
+            Append("Не удалось включить выборочный DNS-over-HTTPS: " + ex.Message);
+            MessageBox.Show(this, "Не удалось настроить выборочный DNS для AI-сервисов. Существующие DNS- и сетевые настройки не должны измениться. Подробности — в журнале.\n\n" + ex.Message, "NetPilot — DNS", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
@@ -76,7 +87,9 @@ internal sealed class MainForm : Form
             {
                 int code = engine?.ExitCode ?? -1; status.Text = "Ошибка запуска"; start.Enabled = true; stop.Enabled = false; profile.Enabled = true;
                 Append($"winws2 завершился сразу после запуска (код {code}). Обход не активен. Проверьте сообщения выше.");
-                engine?.Dispose(); engine = null; return;
+                engine?.Dispose(); engine = null;
+                foreach (string dnsMessage in SelectiveDnsRouting.Disable()) Append(dnsMessage);
+                return;
             }
             status.Text = "Обход активен";
             Append($"Запущен профиль: {(profile.SelectedIndex == 1 ? "облегчённый TLS" : "Window Size")}.");
@@ -85,6 +98,8 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             engine?.Dispose(); engine = null; start.Enabled = true; stop.Enabled = false; profile.Enabled = true; status.Text = "Ошибка запуска";
+            try { foreach (string dnsMessage in SelectiveDnsRouting.Disable()) Append(dnsMessage); }
+            catch (Exception dnsEx) { Append("Не удалось восстановить DNS после ошибки запуска: " + dnsEx.Message); }
             MessageBox.Show(this, ex.Message, "Ошибка запуска", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -113,6 +128,8 @@ internal sealed class MainForm : Form
                 profile.Enabled = true;
                 status.Text = "Остановлено";
             }
+            foreach (string dnsMessage in SelectiveDnsRouting.Disable()) Append(dnsMessage);
+            Append("Выборочные DNS-правила удалены; исходные DoH-настройки восстановлены.");
             Append("winws2 завершён. Закрываю службу драйвера WinDivert…");
             if (!StopWinDivertDriver())
             {
@@ -277,7 +294,10 @@ internal sealed class MainForm : Form
         closeAll.Enabled = false;
         bool processesStopped = StopAllZapretProcesses();
         bool driverStopped = StopWinDivertDriver();
-        if (!processesStopped || !driverStopped)
+        bool dnsStopped = true;
+        try { foreach (string dnsMessage in SelectiveDnsRouting.Disable()) Append(dnsMessage); }
+        catch (Exception ex) { dnsStopped = false; Append("Не удалось восстановить DNS: " + ex.Message); }
+        if (!processesStopped || !driverStopped || !dnsStopped)
         {
             emergency.Enabled = true;
             closeAll.Enabled = true;

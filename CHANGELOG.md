@@ -46,3 +46,10 @@
 - Removed catch-all HTTP, TLS and QUIC desynchronization chains so unrelated websites and game traffic are not modified by generic rules.
 - Kept the existing ChatGPT, Claude, Gemini and YouTube-specific strategies.
 - Documented that DNS, Windows routes and Discord voice UDP outside port 443 are not tunneled or changed.
+
+
+# NetPilot 1.2.28
+
+- Added temporary Windows NRPT rules for ChatGPT, Claude, Gemini and Discord domains, routing only their DNS lookups through Cloudflare and Google DNS-over-HTTPS.
+- Preserves and restores existing DoH resolver settings on stop; removes only NetPilot-owned NRPT rules and resolver entries.
+- Leaves adapter DNS settings, unrelated domain resolution and Windows routes unchanged.

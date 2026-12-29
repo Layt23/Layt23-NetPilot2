@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-27
+  group: netpilot-release-1-2-28
   cancel-in-progress: true
 jobs:
   release:
@@ -37,6 +37,15 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+      - name: Validate selective Windows DoH implementation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dns = Get-Content .\SelectiveDnsRouting.cs -Raw
+          foreach ($required in @('Add-DnsClientNrptRule','Remove-DnsClientNrptRule','Add-DnsClientDohServerAddress','Set-DnsClientDohServerAddress','Remove-DnsClientDohServerAddress','chatgpt.com','gemini.google.com','discord.com','WasPresent','Clear-DnsClientCache')) {
+            if ($dns -notmatch [regex]::Escape($required)) { throw "Selective DNS implementation missing $required" }
+          }
+          if ($dns -match 'Set-DnsClientServerAddress|netsh interface ip set dns|New-NetRoute|route add') { throw 'Selective DNS must not change adapter DNS or system routes' }
       - name: Validate bundled engine and targeted profiles
         shell: pwsh
         run: |
@@ -75,8 +84,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.27-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.27-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.28-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.28-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
@@ -86,9 +95,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.27
-          name: NetPilot 1.2.27
+          tag_name: v1.2.28
+          name: NetPilot 1.2.28
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.27-win-x64.zip
+          files: NetPilot-1.2.28-win-x64.zip
