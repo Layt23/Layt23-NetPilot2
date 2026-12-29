@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace NetPilot;
@@ -38,15 +40,13 @@ internal sealed class NetworkDiagnostics : IDisposable
 
     internal async Task CheckAddressAsync(string address)
     {
-        string host;
         if (!Uri.TryCreate(address.Contains("://", StringComparison.Ordinal) ? address : "https://" + address,
                 UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
         {
             Write($"[ВВОД] Некорректный адрес: {address}");
             return;
         }
-        host = uri.IdnHost;
-        await CheckHostAsync(host, uri.Scheme, uri.Port);
+        await CheckHostAsync(uri.IdnHost, uri.Scheme, uri.Port);
     }
 
     private async Task ScanDnsCacheAsync()
@@ -79,6 +79,8 @@ internal sealed class NetworkDiagnostics : IDisposable
             {
                 firstScan = false;
                 Write($"[МОНИТОРИНГ] DNS-кэш прочитан: {hosts.Length} доменов. Проверяю текущие записи, затем — новые домены, появляющиеся при открытии сайтов.");
+                if (hosts.Length == 0)
+                    Write("[МОНИТОРИНГ] Кэш Windows пока пуст. Это нормально до открытия сайтов; используйте ручную проверку URL или откройте нужный сайт.");
             }
 
             foreach (string host in hosts)
@@ -96,7 +98,7 @@ internal sealed class NetworkDiagnostics : IDisposable
                 _ = CheckHostAsync(host, "https", 443);
             }
         }
-        catch (Exception ex) { Write("[МОНИТОРИНГ] Не удалось прочитать DNS-кэш: " + ex.Message); }
+        catch (Exception ex) { Write("[МОНИТОРИНГ] Не удалось прочитать DNS-кэш: " + Describe(ex)); }
     }
 
     private static bool IsPublicHostname(string host)
@@ -115,41 +117,67 @@ internal sealed class NetworkDiagnostics : IDisposable
         try
         {
             var total = Stopwatch.StartNew();
-            Write($"[ПРОВЕРКА] {host}:{port} — проверяю DNS → TCP → TLS → HTTP.");
-            IPAddress[] addresses;
+            Write($"[ПРОВЕРКА] {host}:{port} — проверяю системный DNS, независимый DoH, TCP, TLS и HTTP.");
+
+            IPAddress[] systemAddresses;
             try
             {
-                addresses = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(6));
-                if (addresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
-                Write($"[DNS OK] {host}: {string.Join(", ", addresses.Take(4).Select(a => a.ToString()))}");
+                systemAddresses = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(6));
+                if (systemAddresses.Length == 0) throw new SocketException((int)SocketError.HostNotFound);
+                Write($"[DNS SYSTEM OK] {host}: {FormatAddresses(systemAddresses)}");
             }
             catch (Exception ex)
             {
-                Write($"[ОШИБКА DNS] {host}: {Describe(ex)}. Возможные причины: DNS-фильтрация, недоступный DNS-сервер или неверное имя.");
+                Write($"[ОШИБКА DNS SYSTEM] {host}: {Describe(ex)}. Системный резолвер не вернул адрес.");
                 return;
             }
 
-            using var tcp = new TcpClient();
-            try
+            var independent = await ResolveWithDohAsync(host);
+            if (independent.Count > 0)
             {
-                Exception? lastError = null;
-                bool connected = false;
-                foreach (var address in addresses)
+                foreach (var resolver in independent)
+                    Write($"[DNS DoH {resolver.Key}] {host}: {FormatAddresses(resolver.Value)}");
+
+                var systemSet = systemAddresses.ToHashSet();
+                bool overlaps = independent.Values.Any(list => list.Any(systemSet.Contains));
+                if (!overlaps)
                 {
-                    try
-                    {
-                        await tcp.ConnectAsync(address, port).WaitAsync(TimeSpan.FromSeconds(7));
-                        connected = true;
-                        break;
-                    }
-                    catch (Exception ex) { lastError = ex; }
+                    Write($"[DNS MISMATCH] {host}: системный DNS вернул адреса, не совпадающие с ответами независимых DoH-резолверов. Это признак различающихся DNS-ответов, но само по себе ещё не доказывает подмену: возможны CDN, геораспределение или DNS-фильтрация.");
+                    Write("[DNS ADVICE] Сравните ответы при включённом и выключенном NetPilot/VPN. Не добавляйте IP вручную и не считайте один адрес доказательством блокировки.");
                 }
-                if (!connected) throw lastError ?? new SocketException((int)SocketError.HostUnreachable);
-                Write($"[TCP OK] {host}:{port} — соединение установлено.");
+                else
+                    Write($"[DNS CONSISTENT] {host}: системный ответ пересекается хотя бы с одним независимым DoH-ответом.");
             }
-            catch (Exception ex)
+            else
             {
-                Write($"[ОШИБКА TCP] {host}:{port}: {Describe(ex)}. DNS работает, но TCP-соединение блокируется/сбрасывается либо сервер недоступен.");
+                Write($"[DNS DoH UNAVAILABLE] {host}: независимую проверку получить не удалось. Причина может быть в блокировке DoH, фильтрации или недоступности резолверов; вывод о подмене DNS не делается.");
+            }
+
+            bool tcpConnected = false;
+            IPAddress? connectedAddress = null;
+            var tcpErrors = new List<string>();
+            foreach (var address in systemAddresses)
+            {
+                using var tcp = new TcpClient(address.AddressFamily);
+                try
+                {
+                    await tcp.ConnectAsync(address, port).WaitAsync(TimeSpan.FromSeconds(5));
+                    tcpConnected = true;
+                    connectedAddress = address;
+                    Write($"[TCP OK] {host}:{port} — соединение установлено с {address}.");
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    tcpErrors.Add($"{address}: {Describe(ex)}");
+                    Write($"[TCP FAIL] {host}:{port} через {address}: {Describe(ex)}");
+                }
+            }
+
+            if (!tcpConnected)
+            {
+                Write($"[ОШИБКА TCP] {host}:{port}: не удалось подключиться ни к одному системному DNS-адресу. Проверенные адреса: {FormatAddresses(systemAddresses)}. Ошибки: {string.Join(" | ", tcpErrors)}");
+                Write("[TCP ADVICE] DNS уже разрешил имя, но TCP/порт недоступен. Возможны DPI/фаервол/маршрут/недоступность узла. Сравните результат с обходом включённым и выключенным.");
                 return;
             }
 
@@ -157,13 +185,15 @@ internal sealed class NetworkDiagnostics : IDisposable
             {
                 try
                 {
-                    using var ssl = new SslStream(tcp.GetStream(), false);
+                    using var socket = new TcpClient(connectedAddress!.AddressFamily);
+                    await socket.ConnectAsync(connectedAddress, port).WaitAsync(TimeSpan.FromSeconds(5));
+                    using var ssl = new SslStream(socket.GetStream(), false);
                     await ssl.AuthenticateAsClientAsync(host).WaitAsync(TimeSpan.FromSeconds(8));
-                    Write($"[TLS OK] {host}: сертификат и TLS handshake прошли ({ssl.SslProtocol}).");
+                    Write($"[TLS OK] {host}: TLS handshake прошёл ({ssl.SslProtocol}).");
                 }
                 catch (Exception ex)
                 {
-                    Write($"[ОШИБКА TLS] {host}: {Describe(ex)}. TCP доступен, сбой происходит на TLS/SNI/сертификате или при DPI-фильтрации.");
+                    Write($"[ОШИБКА TLS] {host}: {Describe(ex)}. TCP доступен, но TLS handshake не завершился. Возможны проблемы SNI, сертификата, DPI или TLS-посредника.");
                     return;
                 }
             }
@@ -171,24 +201,64 @@ internal sealed class NetworkDiagnostics : IDisposable
             try
             {
                 using var handler = new HttpClientHandler { AllowAutoRedirect = true };
-                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
+                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
                 using var request = new HttpRequestMessage(HttpMethod.Get, new UriBuilder(scheme, host, port).Uri);
-                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 0);
+                request.Headers.Range = new RangeHeaderValue(0, 0);
                 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
                 Write($"[HTTP {(int)response.StatusCode}] {host}: {response.StatusCode}; итоговый URL: {response.RequestMessage?.RequestUri?.Host ?? host}.");
             }
             catch (Exception ex)
             {
-                Write($"[ОШИБКА HTTP] {host}: {Describe(ex)}. DNS/TCP/TLS проверены отдельно; сбой на HTTP/редиректе/ответе сервера.");
+                Write($"[ОШИБКА HTTP] {host}: {Describe(ex)}. TCP/TLS проверены отдельно; сбой на HTTP/редиректе/ответе сервера.");
             }
             finally { Write($"[ИТОГ] {host}: проверка завершена за {total.ElapsedMilliseconds} мс."); }
         }
         finally { gate.Release(); }
     }
 
+    private static async Task<Dictionary<string, List<IPAddress>>> ResolveWithDohAsync(string host)
+    {
+        var results = new Dictionary<string, List<IPAddress>>(StringComparer.OrdinalIgnoreCase);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        await Query("Cloudflare", $"https://cloudflare-dns.com/dns-query?name={Uri.EscapeDataString(host)}&type=A");
+        await Query("Google", $"https://dns.google/resolve?name={Uri.EscapeDataString(host)}&type=A");
+        return results;
+
+        async Task Query(string name, string url)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                if (name == "Cloudflare") request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/dns-json"));
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                using var stream = await response.Content.ReadAsStreamAsync();
+                using var json = await JsonDocument.ParseAsync(stream);
+                var addresses = new List<IPAddress>();
+                if (json.RootElement.TryGetProperty("Answer", out var answers) && answers.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var answer in answers.EnumerateArray())
+                    {
+                        if (answer.TryGetProperty("type", out var type) && type.GetInt32() == 1 &&
+                            answer.TryGetProperty("data", out var data) &&
+                            IPAddress.TryParse(data.GetString(), out var ip) && ip.AddressFamily == AddressFamily.InterNetwork)
+                            addresses.Add(ip);
+                    }
+                }
+                if (addresses.Count > 0) results[name] = addresses.Distinct().ToList();
+            }
+            catch { /* An unavailable independent resolver is reported without treating it as DNS poisoning. */ }
+        }
+    }
+
+    private static string FormatAddresses(IEnumerable<IPAddress> addresses) =>
+        string.Join(", ", addresses.Take(8).Select(a => a.ToString()));
+
     private static string Describe(Exception ex)
     {
         while (ex is AggregateException aggregate && aggregate.InnerExceptions.Count == 1) ex = aggregate.InnerExceptions[0];
+        if (ex is SocketException socket)
+            return $"{socket.GetType().Name} ({socket.SocketErrorCode}): {socket.Message}";
         return $"{ex.GetType().Name}: {ex.Message}";
     }
 
