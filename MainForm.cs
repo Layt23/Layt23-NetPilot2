@@ -13,11 +13,11 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.3 — обход DPI";
+        Text = "NetPilot 1.2.4 — сниженная задержка";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
-        profile.Items.Add("Веб: TCP + QUIC (игры исключены)");
+        profile.Items.Add("Веб: TCP + QUIC (низкая задержка, игры исключены)");
         profile.SelectedIndex = 0;
         bar.Controls.Add(profile); bar.Controls.Add(start); bar.Controls.Add(stop); bar.Controls.Add(status);
         Controls.Add(log); Controls.Add(bar);
@@ -25,10 +25,10 @@ internal sealed class MainForm : Form
         stop.Click += (_, _) => StopEngine();
         FormClosing += (_, _) => StopEngine();
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
-        Append("Профиль использует отдельные официальные базовые цепочки Zapret2 для HTTP, TLS и QUIC; фильтр приложений ограничен браузерами, Discord и Telegram.");
-        Append("Игровые и неизвестные процессы исключены фильтром приложений. WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
-        Append("HTTP: fake_default_http + multisplit; TLS: fake_default_tls + multidisorder; QUIC: fake_default_quic (6 repeats).");
-        Append("Это базовые стратегии upstream, а не гарантия обхода для каждого провайдера.");
+        Append("HTTP и TLS используют отдельные базовые цепочки Zapret2; QUIC настроен на 2 повтора для снижения лишнего трафика.");
+        Append("Фильтр приложений ограничен браузерами, Discord и Telegram. Игровые и неизвестные процессы не входят в allowlist.");
+        Append("WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
+        Append("Снижение QUIC repeats с 6 до 2 уменьшает количество fake-пакетов; эффект на скорость зависит от DPI и провайдера.");
         Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 

@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>NetPilot</AssemblyName>
     <RootNamespace>NetPilot</RootNamespace>
-    <Version>1.2.3</Version>
+    <Version>1.2.4</Version>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>

@@ -37,7 +37,7 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Validate bundled engine and full profile
+      - name: Validate bundled engine and low-latency profile
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -46,22 +46,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
           $profileArgs = @(Get-Content ..\profiles\web-default.conf | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
           $profileText = $profileArgs -join ' '
-          foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','fake_default_http','fake_default_tls','fake_default_quic','multidisorder:pos=1,midsld','--filter-applist=webapps')) {
+          foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','fake_default_http','fake_default_tls','fake_default_quic:repeats=2','multidisorder:pos=1,midsld','--filter-applist=webapps')) {
             if ($profileText -notmatch [regex]::Escape($required)) { throw "Required profile element missing: $required" }
           }
+          if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old high-overhead QUIC repeat count is still present' }
           if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 2) { throw 'Expected separate HTTP, TLS and QUIC profiles' }
           & .\winws2.exe --dry-run @profileArgs
           if ($LASTEXITCODE -ne 0) { throw "winws2 direct-argument dry-run failed" }
           Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.3-win-x64.zip -CompressionLevel Optimal
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.4-win-x64.zip -CompressionLevel Optimal
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.3
-          name: NetPilot 1.2.3
+          tag_name: v1.2.4
+          name: NetPilot 1.2.4
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md
-          files: NetPilot-1.2.3-win-x64.zip
+          files: NetPilot-1.2.4-win-x64.zip
