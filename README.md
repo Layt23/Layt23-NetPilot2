@@ -1,8 +1,15 @@
 # NetPilot
 
-NetPilot 1.2.6 adds two selectable Googlevideo modes. Choose one in the GUI before starting the engine.
+NetPilot 1.2.7 adds read-only YouTube CDN DNS diagnostics alongside the two selectable Googlevideo modes.
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
+
+## DNS diagnostics (1.2.7)
+
+- Use **Проверить DNS CDN** to compare Windows system DNS with Google Public DNS-over-HTTPS and Cloudflare DNS-over-HTTPS.
+- Paste the exact `*.googlevideo.com` hostname from a browser `ERR_NAME_NOT_RESOLVED` error. Leave the field empty to test `googlevideo.com` itself.
+- Results distinguish successful A records, NXDOMAIN, SERVFAIL, HTTP errors and timeouts.
+- The check is read-only. It does not change Windows DNS, routes, proxy settings, hosts file or game traffic. It cannot repair an NXDOMAIN hostname; YouTube must issue a valid CDN hostname.
 
 ## Profiles (1.2.6)
 
@@ -17,7 +24,7 @@ NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI e
 - General TLS over TCP/443: upstream `fake_default_tls` + `multidisorder`, excluding the YouTube video CDN.
 - QUIC over UDP/443: upstream `fake_default_quic` with two repeats.
 - Process filtering is limited to browsers, Discord and Telegram. Game clients are not in the application allowlist.
-- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443. `--wf-tcp-empty=1` is enabled because `wssize_fixer` must observe the full TCP flow to restore the receive window after the initial desynchronization phase.
+- WinDivert capture is restricted to TCP 80/443 and outbound UDP 443. `--wf-tcp-empty` is enabled because `wssize_fixer` must observe the full TCP flow to restore the receive window after the initial desynchronization phase.
 
 ## Performance and compatibility notes
 
