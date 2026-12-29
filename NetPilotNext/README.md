@@ -1,19 +1,23 @@
 # NetPilot Next
 
-Windows controller scaffold for a user-installed Zapret2 package and optional AmneziaWG/WireGuard profile.
+Windows GUI for managing the official zapret Windows bundle.
 
-## Boundaries
-- Zapret2 is a DPI circumvention engine, not a VPN. It does not provide a foreign exit IP and cannot by itself defeat IP-level blocking.
-- AmneziaWG/WireGuard requires a working server configuration. This app does not provide free VPN servers.
-- The app does not change DNS, routes, firewall rules, proxy settings, or registry values.
+## Included in this version
+- Downloads the official `bol-van/zapret-win-bundle` ZIP directly from GitHub.
+- Extracts it into `%LOCALAPPDATA%/NetPilotNext/zapret-win-bundle` with ZIP path traversal checks.
+- Verifies that `winws2.exe` exists before marking installation successful.
+- Finds bundled CMD/BAT preset scripts and lets the user launch/stop one.
+- Does not change DNS, routes, firewall, proxy, registry, or install a VPN automatically.
 
-## Run
-Install Python 3.11+ and run `python app/netpilot.py`.
+## Important
+The app is a controller for the upstream bundle, not an independently written DPI engine. WinDivert-based interception requires elevated privileges and can conflict with security software. Review the upstream scripts and Windows security prompts before running them.
 
-## Build EXE
+DPI bypass does not provide a foreign exit IP and cannot solve every IP-level block. AmneziaWG/WireGuard requires a separate working configuration and server.
+
+## Upstream
+- https://github.com/bol-van/zapret-win-bundle
+- https://github.com/amnezia-vpn/amneziawg-windows-client/releases
+
+## Build
 `python -m pip install pyinstaller`
-`pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext app/netpilot.py`
-
-Official sources:
-- Zapret2: https://github.com/bol-van/zapret2/releases
-- AmneziaWG: https://github.com/amnezia-vpn/amneziawg-windows-client/releases
+`pyinstaller --noconfirm --clean --onefile --windowed --name NetPilotNext NetPilotNext/app/netpilot.py`
