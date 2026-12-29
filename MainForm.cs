@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 namespace NetPilot;
 
@@ -14,7 +13,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "NetPilot 1.2.1 — обход DPI";
+        Text = "NetPilot 1.2.2 — обход DPI";
         Width = 980; Height = 650; MinimumSize = new Size(760, 460);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10), WrapContents = true };
         bar.Controls.Add(new Label { Text = "Профиль:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
@@ -28,6 +27,7 @@ internal sealed class MainForm : Form
         Append("NetPilot использует upstream-движок zapret2 / winws2.");
         Append("Профиль обрабатывает TCP HTTP/TLS и UDP QUIC только для браузеров, Discord и Telegram.");
         Append("Игровые и неизвестные процессы исключены фильтром приложений. WinDivert перехватывает только TCP 80/443 и исходящий UDP 443.");
+        Append("Параметры передаются движку напрямую; @config/wordexp не используется.");
         Append("Это DPI-обход, не VPN. Географические и IP-ограничения он не снимает.");
     }
 
@@ -42,8 +42,33 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, "Не найдены файлы движка или профиль. Переустановите пакет NetPilot.", "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        psi.ArgumentList.Add("@" + config);
+
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = Path.GetDirectoryName(exe)!,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        try
+        {
+            foreach (string raw in File.ReadAllLines(config))
+            {
+                string argument = raw.Trim();
+                if (argument.Length == 0 || argument.StartsWith('#')) continue;
+                if (!argument.StartsWith("--", StringComparison.Ordinal))
+                    throw new InvalidDataException($"Некорректная строка профиля: {argument}");
+                psi.ArgumentList.Add(argument);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Не удалось прочитать профиль: " + ex.Message, "NetPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
         engine = new Process { StartInfo = psi, EnableRaisingEvents = true };
         engine.OutputDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
         engine.ErrorDataReceived += (_, e) => { if (e.Data != null) SafeAppend(e.Data); };
@@ -56,7 +81,7 @@ internal sealed class MainForm : Form
             start.Enabled = false;
             stop.Enabled = true;
             status.Text = "Проверка запуска…";
-            await Task.Delay(900);
+            await Task.Delay(1200);
             if (engine == null || engine.HasExited)
             {
                 int code = engine?.ExitCode ?? -1;
