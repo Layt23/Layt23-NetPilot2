@@ -41,6 +41,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          if (!(Test-Path .\publish\NetPilot.exe)) { throw 'NetPilot.exe missing from published application output' }
+          if (!(Test-Path .\publish\engine\winws2.exe)) { throw 'winws2.exe missing from published application output' }
           Push-Location .\publish\engine
           .\winws2.exe --version
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
@@ -64,7 +66,16 @@ jobs:
           Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.6-win-x64.zip -CompressionLevel Optimal
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.6-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.6-win-x64.zip))
+          try {
+            $names = $archive.Entries.FullName
+            foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
+              if ($names -notcontains $required) { throw "Release ZIP is missing required file: $required" }
+            }
+          } finally { $archive.Dispose() }
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
