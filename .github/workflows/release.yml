@@ -34,23 +34,33 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-      - name: Validate bundled engine profile
+      - name: Validate bundled engine and full profile
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Push-Location .\publish\engine
           .\winws2.exe --version
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
+          $profileText = Get-Content ..\profiles\web-default.conf -Raw
+          if ($profileText -notmatch '--filter-udp=443') { throw 'QUIC UDP profile missing' }
+          if ($profileText -notmatch '--payload=quic_initial') { throw 'QUIC Initial payload filter missing' }
+          if ($profileText -notmatch 'fake_default_quic') { throw 'Built-in QUIC fake strategy missing' }
+          if ($profileText -notmatch '--filter-applist=webapps') { throw 'Process allowlist missing' }
+          $validation = Join-Path (Get-Location) 'web-validation.conf'
+          Set-Content -Path $validation -Value ("--dry-run" + [Environment]::NewLine + $profileText) -Encoding utf8
+          .\winws2.exe ("@" + $validation)
+          if ($LASTEXITCODE -ne 0) { throw "winws2 profile dry-run failed" }
+          Remove-Item $validation -Force
           Pop-Location
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.1.1-win-x64.zip -CompressionLevel Optimal
+        run: Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.0-win-x64.zip -CompressionLevel Optimal
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.1
-          name: NetPilot 1.1.1
+          tag_name: v1.2.0
+          name: NetPilot 1.2.0
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: CHANGELOG.md
-          files: NetPilot-1.1.1-win-x64.zip
+          files: NetPilot-1.2.0-win-x64.zip
