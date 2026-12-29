@@ -11,3 +11,10 @@
 - Reworked AI TLS/QUIC profile strategies using randomized TLS fake SNI, explicit TLS filters, and bounded first-packet processing.
 - Increased fake packet counts to six for TLS and eleven for QUIC in the AI-service and general web rules.
 - Preserved both YouTube modes and the emergency WinDivert shutdown behavior.
+
+
+# NetPilot 1.2.18
+
+- Added automatic monitoring of newly observed hostnames in the Windows DNS cache.
+- Added per-site DNS, TCP, TLS and HTTP checks with stage-specific error explanations.
+- Added manual URL/domain checks and a persistent local diagnostics log.
