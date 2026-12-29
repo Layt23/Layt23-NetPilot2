@@ -39,6 +39,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Invoke-WebRequest 'https://github.com/AdguardTeam/dnsproxy/releases/download/v0.87.1/dnsproxy-windows-amd64-v0.87.1.zip' -OutFile dnsproxy.zip
+          $hash = (Get-FileHash .\\dnsproxy.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne '6d4e1b18be48e5b7799d73c4f9fab024c2821987b3a56f2663e0dd3a496d8478') { throw 'dnsproxy archive SHA256 mismatch' }
           Expand-Archive .\\dnsproxy.zip -DestinationPath .\\dnsproxy -Force
           $dns = Get-ChildItem .\\dnsproxy -Filter dnsproxy.exe -Recurse | Select-Object -First 1
           if (!$dns) { throw 'dnsproxy.exe missing from official AdGuard archive' }
@@ -49,6 +51,23 @@ jobs:
       - name: Publish self-contained app
         shell: pwsh
         run: dotnet publish .\NetPilot.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+      - name: Stage engine and DNS proxy after dotnet publish
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Get-ChildItem .\\zapret2 -Directory | Select-Object -First 1
+          if (!$root) { throw 'zapret2 archive root not found during staging' }
+          $bin = Join-Path $root.FullName 'binaries\\windows-x86_64'
+          New-Item -ItemType Directory -Force .\\publish\\engine, .\\publish\\engine\\lua, .\\publish\\engine\\files, .\\publish\\dns | Out-Null
+          Copy-Item (Join-Path $bin '*') .\\publish\\engine -Recurse -Force
+          Copy-Item (Join-Path $root.FullName 'lua\\*') .\\publish\\engine\\lua -Recurse -Force
+          Copy-Item (Join-Path $root.FullName 'files\\*') .\\publish\\engine\\files -Recurse -Force
+          Copy-Item .\\profiles .\\publish\\ -Recurse -Force
+          Copy-Item .\\README-RELEASE.txt .\\publish\\README.txt -Force
+          $dns = Get-ChildItem .\\dnsproxy -Filter dnsproxy.exe -Recurse | Select-Object -First 1
+          if (!$dns) { throw 'dnsproxy.exe missing during final staging' }
+          Copy-Item $dns.FullName .\\publish\\dns\\dnsproxy.exe -Force
+          if (!(Test-Path .\\publish\\engine\\lua) -or !(Test-Path .\\publish\\engine\\files)) { throw 'zapret2 runtime folders missing after staging' }
       - name: Validate bundled engine and all profiles
         shell: pwsh
         run: |
