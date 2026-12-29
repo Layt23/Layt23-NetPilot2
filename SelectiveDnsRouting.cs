@@ -80,12 +80,12 @@ try {
         'challenges.cloudflare.com','claude.ai','claude.com','anthropic.com','api.anthropic.com',
         'claudeusercontent.com','claudemcpcontent.com','gemini.google.com','geminiweb-pa.clients6.google.com',
         'geminiweb-pa.clients.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com',
-        'alkalimakersuite-pa.clients6.google.com','discord.com','discord.gg','discordapp.com',
+        'alkalimakersuite-pa.clients6.google.com','telegram.org','telegram.me','t.me','telegra.ph','web.telegram.org','api.telegram.org','core.telegram.org','telegram-cdn.org','tcdn.me','x.com','twitter.com','t.co','twimg.com','video.twimg.com','abs.twimg.com','pbs.twimg.com','api.twitter.com','upload.twitter.com','discord.com','discord.gg','discordapp.com',
         'discordapp.net','discord.media','discordcdn.com','discordstatus.com','discord.new','discord.gift'
     )
-    Add-DnsClientNrptRule -Namespace $namespaces -NameServers @('1.1.1.1','8.8.8.8') -Comment 'NetPilot-Selective-DoH-1.2.28' -DisplayName 'NetPilot selective DoH for AI and Discord' -PassThru -ErrorAction Stop | Out-Null
+    Add-DnsClientNrptRule -Namespace $namespaces -NameServers @('1.1.1.1','8.8.8.8') -Comment 'NetPilot-Selective-DoH-1.2.28' -DisplayName 'NetPilot selective DoH for AI, Discord, Telegram and X' -PassThru -ErrorAction Stop | Out-Null
     Clear-DnsClientCache -ErrorAction SilentlyContinue
-    Write-Output 'Для доменов ChatGPT, Claude, Gemini и Discord включён DNS-over-HTTPS через Cloudflare и Google.'
+    Write-Output 'Для доменов ChatGPT, Claude, Gemini, Discord, Telegram и X включён DNS-over-HTTPS через Cloudflare и Google.'
     Write-Output 'DNS остальных доменов, DNS-серверы сетевых адаптеров и маршруты Windows не изменялись.'
 } catch {
     $failure = $_
