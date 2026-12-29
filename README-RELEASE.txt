@@ -1,4 +1,4 @@
-NetPilot 1.1.1 — DPI bypass launcher for Windows x64
+NetPilot 1.2.0 — DPI bypass launcher for Windows x64
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.
@@ -6,7 +6,7 @@ NetPilot 1.1.1 — DPI bypass launcher for Windows x64
 
 The package includes the upstream zapret2 v1.0.9 winws2 engine, Lua strategy libraries and required Windows runtime files. No separate .NET or WinDivert installation is required.
 
-The included profile applies the TCP HTTP/TLS strategy only to the listed browser, Discord and Telegram process names. It does not intentionally modify game traffic or unknown processes. QUIC/HTTP3 (UDP 443) is not included in this initial profile.
+The profile applies TCP HTTP/TLS and UDP QUIC/HTTP3 handling only to the listed browser, Discord and Telegram process names. QUIC handling is limited to QUIC Initial packets on outbound UDP 443. Other processes, including game clients, are excluded from desynchronization handling by the process filter.
 
 This is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account restrictions. Results depend on the ISP's filtering and must be tested on the target network.
 
