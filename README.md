@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.17 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
+NetPilot 1.2.18 is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine. It focuses on making ChatGPT, Claude and Gemini load reliably, while retaining the two existing YouTube Googlevideo modes.
 
 ## AI services
 
@@ -32,3 +32,10 @@ NetPilot is a DPI circumvention tool, not a VPN. It cannot remove geo/IP/account
 ## Upstream
 
 The engine and Lua libraries are from https://github.com/bol-van/zapret2 (MIT). WinDivert components are distributed by the upstream project under their own license. See upstream LICENSE and release notes in the bundled engine directory.
+
+
+## Site diagnostics
+
+NetPilot watches the Windows DNS cache and checks newly observed public hostnames. Each check records DNS resolution, TCP connection, TLS handshake and an HTTP response separately, with the failing stage and exception in the log. You can also enter a URL/domain and press **Проверить сайт**. **Открыть лог диагностики** opens the persistent log at `%LOCALAPPDATA%\\NetPilot\\diagnostics.log`.
+
+This is network-path diagnostics, not browser instrumentation: it cannot read a browser's internal console, page JavaScript errors, service-worker failures, or requests whose hostnames are hidden by browser DNS-over-HTTPS/QUIC. A successful probe also does not prove that the website's full application works. The log stays on the PC.
