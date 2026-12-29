@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: netpilot-release-1-2-16
+  group: netpilot-release-1-2-17
   cancel-in-progress: true
 jobs:
   release:
@@ -53,12 +53,15 @@ jobs:
           foreach ($profile in $profiles) {
             $profileArgs = @(Get-Content $profile.Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
             $profileText = $profileArgs -join ' '
-            foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--name=ai-services-tls','--name=ai-services-quic','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','alkalimakersuite-pa.clients6.google.com','--hostlist-domains=chatgpt.com,openai.com,auth.openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com,ws.chatgpt.com,chat.openai.com,desktop.chat.openai.com,challenges.cloudflare.com,ct.sendgrid.net,intercom.io,intercomcdn.com,claude.ai,claude.com,anthropic.com,api.anthropic.com,claudeusercontent.com,claudemcpcontent.com,gemini.google.com,geminiweb-pa.clients6.google.com,geminiweb-pa.clients.google.com,generativelanguage.googleapis.com,cloudaicompanion.googleapis.com,alkalimakersuite-pa.clients6.google.com,alkalimakersuite-pa.clients.google.com','--hostlist-exclude-domains=googlevideo.com,chatgpt.com,openai.com,auth.openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com,ws.chatgpt.com,chat.openai.com,desktop.chat.openai.com,challenges.cloudflare.com,ct.sendgrid.net,intercom.io,intercomcdn.com,claude.ai,claude.com,anthropic.com,api.anthropic.com,claudeusercontent.com,claudemcpcontent.com,gemini.google.com,geminiweb-pa.clients6.google.com,geminiweb-pa.clients.google.com,generativelanguage.googleapis.com,cloudaicompanion.googleapis.com,alkalimakersuite-pa.clients6.google.com,alkalimakersuite-pa.clients.google.com','repeats=4','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=2')) {
+            foreach ($required in @('--filter-tcp=80','--filter-tcp=443','--filter-udp=443','--hostlist-domains=googlevideo.com','--name=ai-services-tls','--name=ai-services-quic','claude.ai','anthropic.com','claudeusercontent.com','gemini.google.com','geminiweb-pa.clients6.google.com','generativelanguage.googleapis.com','cloudaicompanion.googleapis.com','alkalimakersuite-pa.clients6.google.com','--hostlist-domains=chatgpt.com,openai.com,auth.openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com,ws.chatgpt.com,chat.openai.com,desktop.chat.openai.com,challenges.cloudflare.com,ct.sendgrid.net,intercom.io,intercomcdn.com,claude.ai,claude.com,anthropic.com,api.anthropic.com,claudeusercontent.com,claudemcpcontent.com,gemini.google.com,geminiweb-pa.clients6.google.com,geminiweb-pa.clients.google.com,generativelanguage.googleapis.com,cloudaicompanion.googleapis.com,alkalimakersuite-pa.clients6.google.com,alkalimakersuite-pa.clients.google.com','--hostlist-exclude-domains=googlevideo.com,chatgpt.com,openai.com,auth.openai.com,oaistatic.com,oaiusercontent.com,oaistatsig.com,ws.chatgpt.com,chat.openai.com,desktop.chat.openai.com,challenges.cloudflare.com,ct.sendgrid.net,intercom.io,intercomcdn.com,claude.ai,claude.com,anthropic.com,api.anthropic.com,claudeusercontent.com,claudemcpcontent.com,gemini.google.com,geminiweb-pa.clients6.google.com,geminiweb-pa.clients.google.com,generativelanguage.googleapis.com,cloudaicompanion.googleapis.com,alkalimakersuite-pa.clients6.google.com,alkalimakersuite-pa.clients.google.com','repeats=6','--payload=http_req','--payload=tls_client_hello','--payload=quic_initial','multidisorder:pos=1,midsld-1:ip_id=zero','fake_default_quic:repeats=11')) {
               if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" }
             }
             foreach ($required in $profile.MustContain) { if ($profileText -notmatch [regex]::Escape($required)) { throw "$($profile.Mode): missing $required" } }
             foreach ($forbidden in $profile.MustNotContain) { if ($profileText -match [regex]::Escape($forbidden)) { throw "$($profile.Mode): forbidden $forbidden" } }
-            if ($profileText -match 'fake_default_quic:repeats=6') { throw 'Old QUIC repeat count is still present' }
+            if ($profileText -notmatch 'fake_default_quic:repeats=11') { throw "$($profile.Mode): QUIC fake repeat count must be 11" }
+            if ($profileText -notmatch 'fake_default_tls:tcp_md5:tcp_seq=-10000:repeats=6') { throw "$($profile.Mode): TLS fake repeat count must be 6" }
+            if ($profileText -notmatch "fake_default_tls = tls_mod\(fake_default_tls,'rnd,rndsni'\)") { throw "$($profile.Mode): randomized TLS fake initialization is missing" }
+            if (($profileArgs | Where-Object { $_ -eq '--out-range=-d10' }).Count -lt 4) { throw "$($profile.Mode): expected bounded first-packet strategies" }
             if ($profileText -match '--filter-applist|--applist=|--ipcache-hostname') { throw 'System-wide profile must not use process filtering or hostname cache' }
             if (($profileArgs | Where-Object { $_ -eq '--new' }).Count -lt 5) { throw "$($profile.Mode): expected six protocol sections including AI-service TLS and QUIC" }
             & .\winws2.exe --dry-run @profileArgs
@@ -69,8 +72,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.16-win-x64.zip -CompressionLevel Optimal
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.16-win-x64.zip))
+          Compress-Archive -Path .\publish\* -DestinationPath .\NetPilot-1.2.17-win-x64.zip -CompressionLevel Optimal
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path .\NetPilot-1.2.17-win-x64.zip))
           try {
             $names = $archive.Entries.FullName
             foreach ($required in @('NetPilot.exe','engine/winws2.exe','profiles/web-default.conf','profiles/web-light.conf')) {
@@ -80,9 +83,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.16
-          name: NetPilot 1.2.16
+          tag_name: v1.2.17
+          name: NetPilot 1.2.17
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
           body_path: RELEASE-NOTES.md
-          files: NetPilot-1.2.16-win-x64.zip
+          files: NetPilot-1.2.17-win-x64.zip
