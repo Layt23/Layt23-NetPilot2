@@ -45,12 +45,12 @@ jobs:
           .\winws2.exe --version
           if ($LASTEXITCODE -ne 0) { throw "winws2 version check failed" }
           $profileText = Get-Content ..\profiles\web-default.conf -Raw
-          if ($profileText -match '(?m)^\\s*#') { throw 'winws2 argument files must not contain comment lines; wordexp parses shell syntax' }
+          if ($profileText -match '(?m)^\s*#') { throw 'winws2 argument files must not contain comment lines; wordexp parses shell syntax' }
           if ($profileText -notmatch '--filter-udp=443') { throw 'QUIC UDP profile missing' }
           if ($profileText -notmatch '--payload=quic_initial') { throw 'QUIC Initial payload filter missing' }
           if ($profileText -notmatch 'fake_default_quic') { throw 'Built-in QUIC fake strategy missing' }
           if ($profileText -notmatch '--filter-applist=webapps') { throw 'Process allowlist missing' }
-          if ($profileText -notmatch '(?m)^--new$') { throw 'Second profile separator missing' }
+          if ($profileText -notmatch '(?m)^--new\r?$') { throw 'Second profile separator missing' }
           $validation = Join-Path (Get-Location) 'web-validation.conf'
           Set-Content -Path $validation -Value ("--dry-run" + [Environment]::NewLine + $profileText) -Encoding utf8
           .\winws2.exe ("@" + $validation)
