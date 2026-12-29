@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot 1.2.10 detects when ChatGPT traffic is routed through the active VPNUS WireGuard adapter and automatically disables only the dedicated OpenAI desynchronization sections for that launch. It retains a read-only route diagnostic and preserves all YouTube Googlevideo modes.
+NetPilot 1.2.11 detects when ChatGPT traffic is routed through the active VPNUS WireGuard adapter and automatically disables only the dedicated OpenAI desynchronization sections for that launch. It includes a read-only route diagnostic and preserves all YouTube Googlevideo modes.
 
 NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI engine.
 

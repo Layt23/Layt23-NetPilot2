@@ -1,4 +1,4 @@
-NetPilot 1.2.10 — DPI bypass launcher for Windows x64
+NetPilot 1.2.11 — DPI bypass launcher for Windows x64
 
 1. Extract the entire ZIP to a normal folder.
 2. Run NetPilot.exe and approve the Windows administrator prompt.

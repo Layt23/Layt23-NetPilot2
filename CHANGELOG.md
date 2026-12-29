@@ -1,3 +1,10 @@
+# NetPilot 1.2.11
+
+- Completed the VPNUS-aware ChatGPT integration with an in-app route diagnostic and startup-time route detection.
+- When the system route to chatgpt.com:443 selects the active VPNUS WireGuard adapter, NetPilot omits only the dedicated OpenAI TCP/TLS and QUIC desynchronization sections for that launch.
+- Preserved the generic HTTP/TLS/QUIC rules and both Googlevideo modes; if VPNUS is not the selected route or route detection fails, existing OpenAI DPI rules remain enabled.
+- The ChatGPT check uses Windows system DNS/hosts and the normal routing table; it does not pin Cloudflare IPs or change VPN, DNS, hosts, routes or proxy settings.
+
 # NetPilot 1.2.10
 
 - Added automatic route-aware handling for ChatGPT/OpenAI traffic at startup.
