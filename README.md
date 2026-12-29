@@ -12,6 +12,10 @@ NetPilot is a Windows GUI wrapper around the upstream **zapret2 / winws2** DPI e
 
 The QUIC strategy uses zapret2's built-in `fake_default_quic` blob with two repeats. It is a conservative baseline, not a universal ISP-specific strategy.
 
+## NetPilot 1.2.1 fix
+
+The winws2 argument file is intentionally kept free of comment lines. winws2 parses `@config` files using shell-style word expansion; comment text containing shell metacharacters can make the parser reject the entire profile. The QUIC profile is separated using the documented `--new` option. Startup state now checks that winws2 remains alive after initialization.
+
 ## Important limitations
 
 - WinDivert still captures matching port traffic at the kernel boundary before winws2 applies the process filter. UDP 443 capture is outbound only; unrelated traffic is not intentionally modified.
